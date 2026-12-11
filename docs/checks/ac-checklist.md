@@ -58,6 +58,7 @@
 | 本月 / 本季度 / 自定义 | `resolveRange`、`monthRange`、`quarterRange`、`previousRange` | 05 / 06 截图；单测覆盖区间与上期计算 |
 | 流失原因分布条形图 | `computeLossReasons` + `LossReasons.tsx` | 01 截图右侧卡片；单测「五种流失原因固定返回，占比合计为 100%」 |
 | 悬浮显示计算口径 | 层名按钮的 `onMouseEnter` / `onFocus` 与 `calc-tip` | 单测「悬浮层名显示该层计算口径」 |
+| 六层数字可脱离前端复现 | `scripts/recompute_numbers.py`（与 TS 同源同口径的纯标准库复刻） | `docs/checks/numbers.txt`：48/39/35/20/13/7 与上期 51/40/33/17/10/4，脚本内置断言 |
 
 ## 复跑方式
 
@@ -65,7 +66,8 @@
 npm install
 npm test                 # 29 条：逻辑 17 + 界面 12
 npm run typecheck
-npm run build            # 产出双击可用的 dist/index.html
+npm run build            # 产出 dist/index.html 与 prototype/index.html，两者均双击可用
+python scripts/recompute_numbers.py  # 纯标准库重算六层数量，输出到 docs/checks/numbers.txt
 ```
 
 截图复跑需要 Node 侧构建产物与浏览器自动化环境，原型本身不依赖截图；`docs/screens/README.md` 已给出每张截图的元素选择器与期望文本，可在任意浏览器控制台逐条复核。

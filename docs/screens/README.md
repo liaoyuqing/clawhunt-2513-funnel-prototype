@@ -1,6 +1,6 @@
 # 运行截图与 DOM 对照
 
-截图由 Playwright（Chromium，视口 1440×1000）在 `npm run build` + `npm run preview` 的构建产物上实际点击生成，`11-file-protocol.png` 直接打开 `dist/index.html`（file:// 协议）生成。所有数字来自页面实际渲染，未手工修改。
+截图由 Playwright（Chromium，视口 1440×1000）在 `npm run build` + `npm run preview` 的构建产物上实际点击生成；`11-file-protocol.png` 直接打开 `dist/index.html`，`12-prototype-file.png` 直接打开仓库内已提交的 `prototype/index.html`，两者都是 file:// 协议。所有数字来自页面实际渲染，未手工修改。
 
 | 截图 | 覆盖 | 操作路径 |
 | --- | --- | --- |
@@ -15,6 +15,7 @@
 | `09-space-type.png` | 维度切换 | 统计维度切「意向空间类型」 |
 | `10-salesperson-owner.png` | 角色权限 | 身份切「业务员（本人）」，维度切「业务员」 |
 | `11-file-protocol.png` | 产物形态 | 直接打开构建后的 `dist/index.html` |
+| `12-prototype-file.png` | 交付物形态 | file:// 直接打开仓库内已提交的 `prototype/index.html`（未构建、未起服务） |
 
 ## DOM 对照表（选择器 → 期望文本 → 实测文本）
 
@@ -88,3 +89,15 @@
 | 打开方式 | file:// 直接打开 `dist/index.html` | 页面完整渲染 |
 | 控制台错误 | 无 | 0 条 pageerror |
 | `layer-0-count` | 48 | 48 |
+
+### 仓库内单文件交付物（12-prototype-file.png）
+
+在干净副本中不执行 `npm install`、不执行 `npm run build`，直接以 file:// 协议打开仓库自带的 `prototype/index.html`：
+
+| 检查项 | 期望 | 实测 |
+| --- | --- | --- |
+| 打开方式 | file:// 直接打开 `prototype/index.html` | 页面完整渲染，无需任何本地服务 |
+| 控制台错误 | 无 | 0 条 pageerror、0 条 console error/warning |
+| `layer-0-count` … `layer-5-count` | 48 / 39 / 35 / 20 / 13 / 7 | 48 / 39 / 35 / 20 / 13 / 7 |
+| `layer-0-conversion` … `layer-5-conversion` | 100.0% / 81.3% / 89.7% / 57.1% / 65.0% / 53.8% | 完全一致 |
+| 外部请求 | 0 个脚本/样式外链 | `<script src=` 0 处、外部样式表 0 处 |

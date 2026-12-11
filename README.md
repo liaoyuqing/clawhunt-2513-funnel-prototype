@@ -3,7 +3,7 @@
 会员空间平台招商业务员工作台的**漏斗分析原型**：六层阶段转化、层间下钻、周期对比、维度切换、流失原因分布。纯静态前端，不依赖后端与数据库，页面内全部数量均为虚构值。
 
 - 技术栈：React 18 + TypeScript 5 + Vite 5 + TDesign React 1.19（Drawer、Button、Loading）
-- 交付形态：静态前端原型 + 可运行本地预览；构建产物 `dist/index.html` 已内联全部 JS 与 CSS，双击即可用 file:// 协议打开，无需任何服务
+- 交付形态：静态前端原型 + 可运行本地预览。仓库内已提交自包含单文件 `prototype/index.html`（329406 字节，JS 与 CSS 全部内联），**双击即可运行，无需安装依赖、无需起服务**；`npm run build` 会再生成一份同内容的 `dist/index.html` 供本地预览
 - 数据：`src/data/leads.ts` 用固定随机种子生成 244 条虚构线索，参考日固定为 2026-12-10，任何机器上结果一致
 
 ## 快速开始
@@ -13,14 +13,14 @@
 npm install
 
 npm run dev        # 开发预览（热更新）
-npm run build      # 类型检查 + 构建 + 内联产物，得到可直接双击的 dist/index.html
+npm run build      # 类型检查 + 构建 + 内联，同时产出 dist/index.html 与 prototype/index.html
 npm run preview    # 以静态服务方式预览构建产物，默认 4173 端口
 
 npm test           # 29 条测试：逻辑 17 条 + 界面交互 12 条
 npm run typecheck  # 仅做 TypeScript 类型检查
 ```
 
-构建脚本在 `vite build` 之后会执行 `scripts/inline-dist.mjs`，把 `dist/assets` 下的 JS/CSS 内联进 `dist/index.html`。因此这一个文件不依赖同目录资源，可直接双击打开，也适合作为附件发送给评审。
+构建脚本在 `vite build` 之后会执行 `scripts/export-static-html.mjs`，把 `dist/assets` 下的 JS/CSS 全部内联，写出两个字节完全一致的文件：`dist/index.html`（本地预览用）与 `prototype/index.html`（提交进仓库的交付物）。脚本会断言结果里没有 `<script src=`、没有外部样式表、体积不小于 300 KB，否则以非零码退出。因此这两个文件都不依赖同目录资源，双击即可打开，也适合作为附件发送给评审。
 
 ## 页面能力
 
@@ -98,7 +98,9 @@ src/lib/roles.ts           身份可见范围
 src/components/*.tsx       筛选条、漏斗画板、流失原因、分组概览、下钻抽屉、线索详情、状态帧
 src/lib/funnel.test.ts     逻辑单测 17 条
 src/components/App.test.tsx 界面交互单测 12 条
-scripts/inline-dist.mjs    构建后把 JS/CSS 内联进 dist/index.html
+prototype/index.html       自包含单文件原型（已提交，双击即用，无需构建）
+scripts/export-static-html.mjs 构建后内联 JS/CSS，写出 dist/index.html 与 prototype/index.html
+scripts/recompute_numbers.py   纯标准库复刻漏斗数字，脱离前端核对六层数量
 docs/checks/               测试、类型检查、构建日志与 AC 对照表
 docs/screens/              11 张运行截图与 DOM 对照表
 docs/interaction-guide.md  逐条交互说明
@@ -109,6 +111,7 @@ docs/interaction-guide.md  逐条交互说明
 - `docs/checks/vitest.log`：29 条测试全部通过的原始输出（约 24 秒）
 - `docs/checks/typecheck.log`、`docs/checks/build.log`：类型检查与构建日志
 - `docs/checks/ac-checklist.md`：每条 AC 对应的测试用例、截图与核对方式
+- `docs/checks/numbers.txt`：`python scripts/recompute_numbers.py` 的输出，六层数量、层间转化、平均停留与上期对照；脚本内置断言，与前端口径不一致时以退出码 1 失败
 - `docs/screens/`：默认漏斗、周期对比、下钻抽屉、线索详情、样本不足、空态、报错、加载、意向空间类型、业务员视角、file:// 打开验证，共 11 张 1440 宽截图；`docs/screens/README.md` 给出元素选择器、期望文本与实测文本对照
 
 ## 边界与取舍
