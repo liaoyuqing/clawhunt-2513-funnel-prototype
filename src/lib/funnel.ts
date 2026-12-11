@@ -1,6 +1,6 @@
-import type { DimensionKey, Lead, LossReason, Role } from "./types";
-import { daysBetween, dayIndex } from "./date";
-import { LOSS_REASONS, SAMPLE_THRESHOLD, STAGES, STAGE_TOTAL } from "./stages";
+import type { DateRange, DimensionKey, Lead, LossReason, Role } from "./types";
+import { daysBetween, dayIndex, inRange } from "./date";
+import { LOSS_REASONS, SAMPLE_THRESHOLD, STAGES, STAGE_STATUS, STAGE_TOTAL } from "./stages";
 
 export class FunnelInvariantError extends Error {
   readonly code = "FUNNEL_NOT_MONOTONIC";
@@ -40,15 +40,39 @@ export interface FunnelData {
   compare: boolean;
 }
 
-export function countAtStage(leads: Lead[], stage: number): number {
-  let total = 0;
-  for (const lead of leads) if (lead.stage >= stage) total += 1;
-  return total;
+/** 线索的业务状态序号（0 线索 … 5 已签约）；status 是线索表里的业务字段。 */
+export function statusIndex(lead: Lead): number {
+  return STAGE_STATUS.indexOf(lead.status);
+}
+
+/** 第 stage 层的成员判定：线索状态已达到该层。 */
+export function reachesStage(lead: Lead, stage: number): boolean {
+  return statusIndex(lead) >= stage;
+}
+
+/**
+ * 时间区间过滤：漏斗只统计 createdAt 落在所选区间内的线索。
+ * 这是“244 条 → 区间内 N 条”的唯一入口，与 status 过滤一起构成漏斗的派生链。
+ */
+export function cohortInRange(leads: Lead[], range: DateRange): Lead[] {
+  return leads.filter((lead) => inRange(lead.createdAt, range));
+}
+
+/**
+ * 单层数量 = 按 status 过滤后 count(distinct lead)：
+ * 状态未达到该层的线索不计入；即使同一线索出现多条记录，也只按 lead.id 计一次。
+ */
+export function countDistinctLeadsAtStage(leads: Lead[], stage: number): number {
+  const ids = new Set<string>();
+  for (const lead of leads) {
+    if (reachesStage(lead, stage)) ids.add(lead.id);
+  }
+  return ids.size;
 }
 
 /** 某条线索在第 stage 层的停留天数：进入下一层或流失或截至参考日。 */
 export function leadDwellDays(lead: Lead, stage: number, reference: string): number | null {
-  if (lead.stage < stage) return null;
+  if (statusIndex(lead) < stage) return null;
   const entered = lead.stageEntered[stage];
   if (!entered) return null;
   const next = lead.stageEntered[stage + 1] ?? lead.lostAt ?? reference;
@@ -101,11 +125,14 @@ export interface BuildOptions {
 export function buildFunnel(cohort: Lead[], options: BuildOptions): FunnelData {
   const compare = options.compare;
   const previousCohort = options.previousCohort ?? null;
-  const counts = STAGES.map((_, index) => countAtStage(cohort, index));
+  // 六层数量从线索状态派生，不接受外部传入的“各层数字”。
+  const counts = STAGES.map((_, index) => countDistinctLeadsAtStage(cohort, index));
   assertMonotonic(counts, options.label ?? "cohort");
 
   const previousCounts =
-    compare && previousCohort ? STAGES.map((_, index) => countAtStage(previousCohort, index)) : null;
+    compare && previousCohort
+      ? STAGES.map((_, index) => countDistinctLeadsAtStage(previousCohort, index))
+      : null;
   if (previousCounts) assertMonotonic(previousCounts, `${options.label ?? "cohort"}-previous`);
 
   const stages: StageMetric[] = STAGES.map((stage, index) => {
@@ -156,7 +183,7 @@ export function buildFunnel(cohort: Lead[], options: BuildOptions): FunnelData {
 /** 该层线索明细，按进入该层日期倒序；用于下钻抽屉。 */
 export function leadsAtStage(leads: Lead[], stage: number): Lead[] {
   return leads
-    .filter((lead) => lead.stage >= stage)
+    .filter((lead) => reachesStage(lead, stage))
     .slice()
     .sort((a, b) => {
       const diff = dayIndex(b.stageEntered[stage]) - dayIndex(a.stageEntered[stage]);
@@ -205,7 +232,7 @@ export function summarizeGroups(
   }
   return [...buckets.entries()]
     .map(([key, items]) => {
-      const counts = STAGES.map((_, index) => countAtStage(items, index));
+      const counts = STAGES.map((_, index) => countDistinctLeadsAtStage(items, index));
       assertMonotonic(counts, `group:${key}`);
       const signed = counts[STAGE_TOTAL - 1];
       return {

@@ -1,15 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../App";
 import { LEADS } from "../data/leads";
 import { inRange, monthRange, previousPeriod, quarterRange } from "../lib/date";
 import { buildFunnel } from "../lib/funnel";
+import { STAGE_STATUS } from "../lib/stages";
 
 const REF = "2026-12-10";
 
 function countOf(leads: typeof LEADS, stage: number): number {
-  return leads.filter((lead) => lead.stage >= stage).length;
+  return leads.filter((lead) => STAGE_STATUS.indexOf(lead.status) >= stage).length;
 }
 
 function readLayerCounts(): number[] {
@@ -224,3 +225,22 @@ describe("维度与角色", () => {
     });
   });
 });
+
+describe("数据截止日与系统时间", () => {
+  it("系统时间到 2027-03-01 时仍显示数据截至 2026-12-10（演示数据）", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-03-01T09:00:00+08:00"));
+    try {
+      render(<App />);
+      expect(screen.getByTestId("data-cutoff").textContent).toBe("数据截至 2026-12-10（演示数据）");
+      expect(screen.getByTestId("range-text").textContent).toBe("2026-10-01 至 2026-12-10");
+      expect(readLayerCounts()).toEqual([48, 39, 35, 20, 13, 7]);
+      fireEvent.click(screen.getByTestId("range-tab-month"));
+      expect(screen.getByTestId("range-text").textContent).toBe("2026-12-01 至 2026-12-10");
+      expect(readLayerCounts()[0]).toBe(8);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+

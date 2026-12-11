@@ -3,8 +3,8 @@
 会员空间平台招商业务员工作台的**漏斗分析原型**：六层阶段转化、层间下钻、周期对比、维度切换、流失原因分布。纯静态前端，不依赖后端与数据库，页面内全部数量均为虚构值。
 
 - 技术栈：React 18 + TypeScript 5 + Vite 5 + TDesign React 1.19（Drawer、Button、Loading）
-- 交付形态：静态前端原型 + 可运行本地预览。仓库内已提交自包含单文件 `prototype/index.html`（333714 字节，JS 与 CSS 全部内联），**双击即可运行，无需安装依赖、无需起服务**；`npm run build` 会再生成一份同内容的 `dist/index.html` 供本地预览
-- 数据：`src/data/leads.ts` 用固定随机种子生成 244 条虚构线索，参考日固定为 2026-12-10，任何机器上结果一致
+- 交付形态：静态前端原型 + 可运行本地预览。仓库内已提交自包含单文件 `prototype/index.html`（334512 字节，JS 与 CSS 全部内联），**双击即可运行，无需安装依赖、无需起服务**；`npm run build` 会再生成一份同内容的 `dist/index.html` 供本地预览
+- 数据：`src/data/leads.ts` 用固定随机种子生成 244 条虚构线索，数据截止日 2026-12-10；运行期参考日 = min(今天, 2026-12-10)，页面固定展示「数据截至 2026-12-10（演示数据）」，任何机器、任何运行日期结果一致
 
 ## 快速开始
 
@@ -16,7 +16,7 @@ npm run dev        # 开发预览（热更新）
 npm run build      # 类型检查 + 构建 + 内联，同时产出 dist/index.html 与 prototype/index.html
 npm run preview    # 以静态服务方式预览构建产物，默认 4173 端口
 
-npm test           # 31 条测试：逻辑 19 条 + 界面交互 12 条
+npm test           # 35 条测试：逻辑 22 条 + 界面交互 13 条
 npm run typecheck  # 仅做 TypeScript 类型检查
 ```
 
@@ -40,6 +40,8 @@ npm run typecheck  # 仅做 TypeScript 类型检查
 | 已签约 | 7 | 53.8% | 6.0 天 |
 
 数量逐层不增由代码保证：`src/lib/funnel.ts` 的 `assertMonotonic` 在每次聚合后校验，出现递增或负数即抛出 `FunnelInvariantError`，页面转为报错态而不会画出错误的漏斗。
+
+六层数量不是单独生成或写死的：`buildFunnel` 只接收线索数组，先按 `createdAt` 是否落在所选区间过滤（`src/lib/funnel.ts:57-59` 的 `cohortInRange`），再按线索 `status` 判定是否已到达该层，并按 `lead.id` 去重计数（`src/lib/funnel.ts:65-71` 的 `countDistinctLeadsAtStage`）。244 条线索 → 本季度区间内 48 条 → 六层 48/39/35/20/13/7；单调是「状态集合逐层包含」的过滤必然结果，`assertMonotonic` 只是兜底。`src/lib/funnel.test.ts` 的「六层数量由线索状态派生（独立复算）」三组用例不调用漏斗统计函数：用例内直接用 `LEADS` 原始数组按区间与状态过滤、`Set` 去重计数，再与 `buildFunnel` 逐层输出比对；另断言第 k+1 层的线索 id 集合是第 k 层子集，以及本月（2026-12-01 至 2026-12-10，8 条）同样成立。
 
 ### AC2 对比上一周期
 
@@ -98,8 +100,8 @@ src/lib/date.ts            日期区间、参考日、百分比与差值格式�
 src/lib/stages.ts          六层定义与口径文案
 src/lib/roles.ts           身份可见范围
 src/components/*.tsx       筛选条、漏斗画板、流失原因、分组概览、下钻抽屉、线索详情、状态帧
-src/lib/funnel.test.ts     逻辑单测 17 条
-src/components/App.test.tsx 界面交互单测 12 条
+src/lib/funnel.test.ts     逻辑单测 22 条
+src/components/App.test.tsx 界面交互单测 13 条
 prototype/index.html       自包含单文件原型（已提交，双击即用，无需构建）
 scripts/export-static-html.mjs 构建后内联 JS/CSS，写出 dist/index.html 与 prototype/index.html
 scripts/recompute_numbers.py   纯标准库复刻漏斗数字，脱离前端核对六层数量
@@ -110,7 +112,7 @@ docs/interaction-guide.md  逐条交互说明
 
 ## 测试与证据
 
-- `docs/checks/vitest.log`：31 条测试全部通过的原始输出
+- `docs/checks/vitest.log`：35 条测试全部通过的原始输出
 - `docs/checks/typecheck.log`、`docs/checks/build.log`：类型检查与构建日志
 - `docs/checks/ac-checklist.md`：每条 AC 对应的测试用例、截图与核对方式
 - `docs/checks/numbers.txt`：`python scripts/recompute_numbers.py` 的输出，三分支对比区间、六层数量/层间转化/平均停留的本期、对比期与差值；脚本内置 12 项断言，与前端口径不一致时以退出码 1 失败
@@ -120,5 +122,5 @@ docs/interaction-guide.md  逐条交互说明
 
 - 原型不连接后端，刷新页面回到默认状态；没有登录、权限校验与真实写操作
 - 「线索详情」是原型内的只读字段页，用于承接下钻跳转；真实系统会跳转 CRM 线索档案
-- 参考日固定为 2026-12-10，所有「截至今日」口径均由它推导，保证截图、测试与文档数字一致
+- 参考日 = min(今天, 数据截止日 2026-12-10)，在页面挂载时解析一次；2026-12-10 之后运行仍按该日截断，不会把已过去的 12 月当成「本月至今」，本月/本季度/对比区间全部相对它推导；页面固定展示「数据截至 2026-12-10（演示数据）」，`App.test.tsx` 用假系统时间 2027-03-01 断言该文案、默认区间与六层数量不变，保证截图、测试与文档数字一致
 - 仅用 TDesign 的抽屉、按钮与加载组件，其余版式用手写 CSS 实现 TDesign 风格，避免为原型引入完整组件库依赖

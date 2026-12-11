@@ -4,6 +4,8 @@
 与 src/data/leads.ts、src/lib/funnel.ts 同源同口径：同样的 mulberry32 种子推进、
 同样的阶段推进概率与最短天数、同样的停留天数定义、同样的自然周期对齐。
 本月对比上一自然月、本季度对比上一自然季度、自定义对比等长前移窗口。
+六层数量不是先生成再断言：区间过滤 created → 按 status 过滤 → count(distinct lead.id)，
+单调是状态集合逐层包含的必然结果，脚本末尾另做一次独立去重复算。
 不依赖 node_modules，也不读取任何前端文件，只按同一规则重算一遍。
 
 用法：python scripts/recompute_numbers.py
@@ -18,7 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT_FILE = ROOT / "docs" / "checks" / "numbers.txt"
 
-REFERENCE_DATE = "2026-12-10"
+DATA_MAX_DATE = "2026-12-10"  # 数据截止日，与 src/lib/date.ts 的 DATA_MAX_DATE 一致
+REFERENCE_DATE = DATA_MAX_DATE
 SEED = 20261123
 
 MONTH_COUNTS = [18, 20, 22, 19, 24, 26, 22, 20, 25, 24, 16, 8]
@@ -27,6 +30,8 @@ STAGE_PROB = [1, 0.72, 0.86, 0.58, 0.62, 0.5]
 STAGE_GAP = [0, 3, 4, 8, 7, 12]
 
 STAGE_NAMES = ["线索", "有效线索", "已联系", "已带看", "报价中", "已签约"]
+# 线索业务状态：与 src/lib/stages.ts 的 STAGE_STATUS 同序，漏斗数量按它过滤。
+STATUS_ORDER = ["new", "valid", "contacted", "viewed", "quoted", "signed"]
 
 CHANNELS = ["行业展会", "商会推荐", "官网表单", "老会员转介", "公众号", "陌生拜访"]
 CHANNEL_WEIGHTS = [0.22, 0.18, 0.2, 0.15, 0.15, 0.1]
@@ -145,8 +150,10 @@ def generate_leads():
             math.floor(rand() * NOTE_COUNT)
 
             leads.append({
+                "id": "LD-%04d" % (len(leads) + 1),
                 "created": created,
                 "stage": stage,
+                "status": STATUS_ORDER[stage],
                 "entered": entered,
                 "lost_at": lost_at,
                 "lost_reason": lost_reason,
@@ -162,7 +169,8 @@ def in_range(lead, start, end):
 
 
 def count_at_stage(leads, stage):
-    return sum(1 for lead in leads if lead["stage"] >= stage)
+    """单层数量 = 按 status 过滤后 count(distinct lead)，与 funnel.ts 的派生链一致。"""
+    return len({lead["id"] for lead in leads if STATUS_ORDER.index(lead["status"]) >= stage})
 
 
 def lead_dwell_days(lead, stage):
@@ -221,6 +229,7 @@ def previous_period(start, end, preset):
 
 
 def funnel(leads):
+    """六层数量只从线索状态派生；不接收任何外部传入的各层数字。"""
     counts = [count_at_stage(leads, stage) for stage in range(6)]
     conversions = [100.0 if index == 0 else (counts[index] / counts[index - 1] * 100 if counts[index - 1] else None)
                    for index in range(6)]
@@ -263,7 +272,8 @@ def main():
 
     lines = []
     lines.append("招商漏斗数字复现（纯 Python 标准库，无第三方依赖）")
-    lines.append("数据：%d 条虚构线索，种子 %d，参考日 %s" % (len(leads), SEED, REFERENCE_DATE))
+    lines.append("数据：%d 条虚构线索，种子 %d，数据截止日 %s" % (len(leads), SEED, DATA_MAX_DATE))
+    lines.append("派生：created 落在区间 → status 达到该层 → count(distinct lead.id)")
     lines.append("口径：主管（团队）/ 来源渠道 / 全部")
     lines.append("对比规则：本月→上一自然月，本季度→上一自然季度全量，自定义→等长前移窗口")
     lines.append("")
@@ -290,8 +300,17 @@ def main():
         ))
     lines.append("")
 
+    status_counts = [
+        len({lead["id"] for lead in cohort if STATUS_ORDER.index(lead["status"]) >= stage})
+        for stage in range(6)
+    ]
     checks = []
     checks.append(("总线索数 244", len(leads) == 244))
+    checks.append(("区间内线索 48 条", len(cohort) == 48))
+    checks.append(("状态值均在 new/valid/contacted/viewed/quoted/signed",
+                   all(lead["status"] in STATUS_ORDER for lead in leads)))
+    checks.append(("六层数量 = status 过滤后 count(distinct lead)",
+                   status_counts == counts == EXPECTED_COUNTS))
     checks.append(("首层数量 48", counts[0] == 48))
     checks.append(("六层数量 %s" % "/".join(str(value) for value in EXPECTED_COUNTS), counts == EXPECTED_COUNTS))
     checks.append(("数量逐层不增", all(counts[index] <= counts[index - 1] for index in range(1, 6))))

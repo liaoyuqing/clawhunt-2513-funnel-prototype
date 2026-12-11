@@ -1,3 +1,5 @@
+import type { LeadStatus } from "./types";
+
 /** 漏斗 6 层定义与计算口径；口径文案同时用于悬浮说明与文档。 */
 export interface StageDefinition {
   key: string;
@@ -47,8 +49,21 @@ export const STAGES: StageDefinition[] = [
 
 export const STAGE_TOTAL = STAGES.length;
 
+/**
+ * 层级 → 线索业务状态：第 index 层对应的 status。
+ * 漏斗数量由线索表里的 status 过滤得到，而不是由某一层数字倒推。
+ */
+export const STAGE_STATUS: LeadStatus[] = [
+  "new",
+  "valid",
+  "contacted",
+  "viewed",
+  "quoted",
+  "signed",
+];
+
 export const UNIT_NOTE =
-  "数量逐层不增：每层只统计已到达该层的线索，构建时以断言校验；转化率为本层数量 ÷ 上一层数量。";
+  "数量逐层不增：每层只统计业务状态已达到该层的线索，按线索去重计数；状态集合逐层包含，因此单调是过滤的必然结果，断言只是兜底。";
 
 /** 样本量阈值：低于该值时转化率只作参考。 */
 export const SAMPLE_THRESHOLD = 10;

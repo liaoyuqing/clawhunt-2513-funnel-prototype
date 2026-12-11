@@ -2,7 +2,6 @@ import { Button, Drawer } from "tdesign-react";
 import type { Lead } from "../lib/types";
 import { leadDwellDays } from "../lib/funnel";
 import { STAGES } from "../lib/stages";
-import { REFERENCE_DATE } from "../lib/date";
 
 interface DrillDrawerProps {
   visible: boolean;
@@ -11,12 +10,13 @@ interface DrillDrawerProps {
   dimensionLabel: string;
   groupLabel: string;
   rangeText: string;
+  reference: string;
   onClose: () => void;
   onOpenLead: (lead: Lead) => void;
 }
 
 export function DrillDrawer(props: DrillDrawerProps) {
-  const { visible, stage, leads, dimensionLabel, groupLabel, rangeText, onClose, onOpenLead } = props;
+  const { visible, stage, leads, dimensionLabel, groupLabel, rangeText, reference, onClose, onOpenLead } = props;
   const stageInfo = stage === null ? null : STAGES[stage];
 
   return (
@@ -67,7 +67,7 @@ export function DrillDrawer(props: DrillDrawerProps) {
             </thead>
             <tbody>
               {leads.map((lead) => {
-                const dwell = stage === null ? null : leadDwellDays(lead, stage, REFERENCE_DATE);
+                const dwell = stage === null ? null : leadDwellDays(lead, stage, reference);
                 return (
                   <tr key={lead.id} data-testid="drill-row">
                     <td>

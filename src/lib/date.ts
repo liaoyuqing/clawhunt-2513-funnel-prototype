@@ -1,5 +1,31 @@
-/** 原型固定参考日：所有“截至今日”的口径都以它为准，保证截图与测试可复现。 */
-export const REFERENCE_DATE = "2026-12-10";
+/** 演示数据起始日：生成器最早可能创建的线索日期，也是参考日的下界。 */
+export const DATA_MIN_DATE = "2026-01-01";
+
+/** 数据截止日：虚构线索 createdAt 的最大值，页面固定展示「数据截至 2026-12-10（演示数据）」。 */
+export const DATA_MAX_DATE = "2026-12-10";
+
+/** 兼容旧引用：演示参考日即数据截止日。 */
+export const REFERENCE_DATE = DATA_MAX_DATE;
+
+/** 取本地时区的 YYYY-MM-DD（不用 toISOString，避免 UTC 与本地跨日偏差）。 */
+function localIsoDay(now: Date): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * 运行期参考日 = min(今天, 数据截止日)，并夹在数据区间内。
+ * 2026-12-10 之后运行仍然只统计演示数据，不会把 2026-12 误当成「本月至今」；
+ * 本月至今 / 季度至今 / 对比区间一律相对这个参考日计算。
+ */
+export function resolveReferenceDate(now: Date = new Date()): string {
+  const today = localIsoDay(now);
+  if (today > DATA_MAX_DATE) return DATA_MAX_DATE;
+  if (today < DATA_MIN_DATE) return DATA_MIN_DATE;
+  return today;
+}
 
 const DAY_MS = 86400000;
 
@@ -25,12 +51,12 @@ export function inRange(iso: string, range: DateRange): boolean {
   return day >= dayIndex(range.start) && day <= dayIndex(range.end);
 }
 
-export function monthRange(reference: string = REFERENCE_DATE): DateRange {
+export function monthRange(reference: string = DATA_MAX_DATE): DateRange {
   const [year, month] = reference.split("-");
   return { start: `${year}-${month}-01`, end: reference };
 }
 
-export function quarterRange(reference: string = REFERENCE_DATE): DateRange {
+export function quarterRange(reference: string = DATA_MAX_DATE): DateRange {
   const [yearText, monthText] = reference.split("-");
   const year = Number(yearText);
   const month = Number(monthText);

@@ -1,5 +1,6 @@
 import type { Channel, Lead, LossReason, OwnerName, SpaceType } from "../lib/types";
-import { addDays, daysBetween, daysInMonth, dayIndex, REFERENCE_DATE } from "../lib/date";
+import { addDays, daysBetween, daysInMonth, dayIndex, DATA_MAX_DATE } from "../lib/date";
+import { STAGE_STATUS } from "../lib/stages";
 
 /** 确定性伪随机：同一份种子在任何机器、任何时间都生成同一批虚构线索。 */
 function mulberry32(seed: number): () => number {
@@ -86,7 +87,7 @@ export function generateLeads(): Lead[] {
     for (let index = 0; index < total; index += 1) {
       const day = 1 + Math.floor(rand() * lastDay);
       const created = `2026-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-      const age = daysBetween(created, REFERENCE_DATE);
+      const age = daysBetween(created, DATA_MAX_DATE);
 
       let stage = 0;
       for (let level = 1; level < 6; level += 1) {
@@ -119,7 +120,7 @@ export function generateLeads(): Lead[] {
       let lostReason: LossReason | null = null;
       if (stage < 5 && rand() < 0.45) {
         const candidate = addDays(entered[stage], 2 + Math.floor(rand() * 12));
-        lostAt = dayIndex(candidate) > dayIndex(REFERENCE_DATE) ? REFERENCE_DATE : candidate;
+        lostAt = dayIndex(candidate) > dayIndex(DATA_MAX_DATE) ? DATA_MAX_DATE : candidate;
         const picked = pick(
           rand,
           LOSS_REASON_WEIGHTS.map((item) => item.reason),
@@ -135,7 +136,8 @@ export function generateLeads(): Lead[] {
         channel: pick(rand, CHANNELS, CHANNEL_WEIGHTS),
         spaceType: pick(rand, SPACE_TYPES, SPACE_WEIGHTS),
         createdAt: created,
-        stage,
+        // status 是线索的业务状态；漏斗六层数量直接按它过滤，不读取任何中间统计量。
+        status: STAGE_STATUS[stage],
         stageEntered: entered,
         lostAt,
         lostReason,

@@ -1,17 +1,18 @@
 import type { Lead } from "../lib/types";
-import { leadDwellDays } from "../lib/funnel";
+import { leadDwellDays, statusIndex } from "../lib/funnel";
 import { STAGES } from "../lib/stages";
-import { REFERENCE_DATE } from "../lib/date";
 
 interface LeadDetailViewProps {
   lead: Lead;
+  reference: string;
   onBack: () => void;
 }
 
 export function LeadDetailView(props: LeadDetailViewProps) {
-  const { lead, onBack } = props;
-  const stageInfo = STAGES[lead.stage];
-  const dwell = leadDwellDays(lead, lead.stage, REFERENCE_DATE);
+  const { lead, reference, onBack } = props;
+  const currentStage = statusIndex(lead);
+  const stageInfo = STAGES[currentStage];
+  const dwell = leadDwellDays(lead, currentStage, reference);
 
   return (
     <div className="detail-page" data-testid="lead-detail">

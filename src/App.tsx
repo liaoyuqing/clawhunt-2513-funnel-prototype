@@ -1,20 +1,21 @@
 import { useMemo, useState } from "react";
 import { LEADS } from "./data/leads";
 import {
-  REFERENCE_DATE,
+  DATA_MAX_DATE,
   daysBetween,
   formatRange,
-  inRange,
   monthRange,
   previousPeriod,
   previousPeriodNote,
   quarterRange,
+  resolveReferenceDate,
 } from "./lib/date";
 import type { DemoState, DimensionKey, Lead, RangePreset, Role } from "./lib/types";
 import {
   DIMENSION_LABELS,
   applyGroup,
   buildFunnel,
+  cohortInRange,
   computeLossReasons,
   leadsAtStage,
   summarizeGroups,
@@ -29,13 +30,15 @@ import { DrillDrawer } from "./components/DrillDrawer";
 import { LeadDetailView } from "./components/LeadDetailView";
 import { EmptyState, ErrorState, LoadingState } from "./components/StateFrames";
 
-function resolveRange(preset: RangePreset, start: string, end: string) {
-  if (preset === "month") return monthRange(REFERENCE_DATE);
-  if (preset === "quarter") return quarterRange(REFERENCE_DATE);
+function resolveRange(preset: RangePreset, start: string, end: string, reference: string) {
+  if (preset === "month") return monthRange(reference);
+  if (preset === "quarter") return quarterRange(reference);
   return { start, end };
 }
 
 export default function App() {
+  // 参考日 = min(今天, 数据截止日 2026-12-10)，在挂载时解析一次；之后运行也不会把 2026-12 当成本月至今。
+  const reference = useMemo(() => resolveReferenceDate(), []);
   const [role, setRole] = useState<Role>("supervisor");
   const [dimension, setDimension] = useState<DimensionKey>("channel");
   const [group, setGroup] = useState<string>("all");
@@ -48,8 +51,8 @@ export default function App() {
   const [detailLead, setDetailLead] = useState<Lead | null>(null);
 
   const range = useMemo(
-    () => resolveRange(preset, customStart, customEnd),
-    [preset, customStart, customEnd],
+    () => resolveRange(preset, customStart, customEnd, reference),
+    [preset, customStart, customEnd, reference],
   );
   const rangeValid = daysBetween(range.start, range.end) >= 0;
   const rangeText = rangeValid ? formatRange(range) : "起始日期晚于结束日期";
@@ -72,12 +75,9 @@ export default function App() {
   }, [preset, comparison]);
 
   const roleLeads = useMemo(() => scopeByRole(LEADS, role), [role]);
-  const cohortAll = useMemo(
-    () => roleLeads.filter((lead) => inRange(lead.createdAt, range)),
-    [roleLeads, range],
-  );
+  const cohortAll = useMemo(() => cohortInRange(roleLeads, range), [roleLeads, range]);
   const previousCohortAll = useMemo(
-    () => roleLeads.filter((lead) => inRange(lead.createdAt, comparison.previous)),
+    () => cohortInRange(roleLeads, comparison.previous),
     [roleLeads, comparison],
   );
 
@@ -86,8 +86,8 @@ export default function App() {
     [role, dimension],
   );
   const groups = useMemo(
-    () => summarizeGroups(cohortAll, dimension, REFERENCE_DATE, { allow }),
-    [cohortAll, dimension, allow],
+    () => summarizeGroups(cohortAll, dimension, reference, { allow }),
+    [cohortAll, dimension, allow, reference],
   );
 
   const activeGroup =
@@ -106,7 +106,7 @@ export default function App() {
     try {
       return {
         data: buildFunnel(cohort, {
-          reference: REFERENCE_DATE,
+          reference,
           compare,
           previousCohort: compare ? previousCohort : null,
           label: `${dimension}:${activeGroup}`,
@@ -116,7 +116,7 @@ export default function App() {
     } catch (error) {
       return { data: null, error: error instanceof Error ? error.message : String(error) };
     }
-  }, [cohort, previousCohort, compare, dimension, activeGroup]);
+  }, [cohort, previousCohort, compare, dimension, activeGroup, reference]);
 
   const drawerLeads = useMemo(
     () => (drawerStage === null ? [] : leadsAtStage(cohort, drawerStage)),
@@ -203,7 +203,8 @@ export default function App() {
             ))}
           </dl>
           <p className="unit-note">
-            六层数量由同一个已经到达层级字段派生，构建时用 assertMonotonic 断言逐层不增；
+            六层数量 = 区间内业务状态已达到该层的线索去重计数（count(distinct lead)）；
+            第 k+1 层集合是第 k 层集合的子集，逐层不增是状态过滤的必然结果，assertMonotonic 只作兜底断言；
             转化率 = 本层数量 ÷ 上一层数量，首层以 100% 作为基准。
           </p>
         </details>
@@ -223,7 +224,7 @@ export default function App() {
 
       <main className="layout">
         {detailLead ? (
-          <LeadDetailView lead={detailLead} onBack={() => setDetailLead(null)} />
+          <LeadDetailView lead={detailLead} reference={reference} onBack={() => setDetailLead(null)} />
         ) : (
           <>
             <div className="page-head">
@@ -231,7 +232,9 @@ export default function App() {
                 <p className="crumb">业务员工作台 / 招商漏斗</p>
                 <h1>招商漏斗</h1>
                 <p className="muted">
-                  六层阶段转化、层级下钻与周期对比；当前参考日 {REFERENCE_DATE}，共 {LEADS.length} 条虚构线索。
+                  六层阶段转化、层级下钻与周期对比；
+                  <span data-testid="data-cutoff">数据截至 {DATA_MAX_DATE}（演示数据）</span>
+                  ，参考日 {reference}，共 {LEADS.length} 条虚构线索。
                 </p>
               </div>
               <div className="role-switch">
@@ -289,9 +292,9 @@ export default function App() {
 
             <footer className="page-foot">
               <span>
-                招商漏斗原型 · {STAGE_TOTAL} 层 · 参考日 {REFERENCE_DATE} · 数据来自 src/data/leads.ts
+                招商漏斗原型 · {STAGE_TOTAL} 层 · 数据截至 {DATA_MAX_DATE}（演示数据） · 数据来自 src/data/leads.ts
               </span>
-              <span className="muted">全部数量为虚构值，逐层不增由构建断言保证。</span>
+              <span className="muted">全部数量为虚构值；每层按线索状态过滤去重计数，逐层不增是过滤的必然结果。</span>
             </footer>
           </>
         )}
@@ -304,6 +307,7 @@ export default function App() {
         dimensionLabel={DIMENSION_LABELS[dimension]}
         groupLabel={groupLabel}
         rangeText={rangeText}
+        reference={reference}
         onClose={() => setDrawerStage(null)}
         onOpenLead={(lead) => {
           setDrawerStage(null);

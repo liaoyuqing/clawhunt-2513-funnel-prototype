@@ -7,32 +7,35 @@ import {
   averageDwellDays,
   buildFunnel,
   computeLossReasons,
-  countAtStage,
+  countDistinctLeadsAtStage,
   leadsAtStage,
   leadDwellDays,
   lossTotal,
   summarizeGroups,
 } from "./funnel";
 import { inRange, monthRange, previousPeriod, previousPeriodNote, quarterRange } from "./date";
-import { SAMPLE_THRESHOLD, STAGES } from "./stages";
+import { SAMPLE_THRESHOLD, STAGES, STAGE_STATUS } from "./stages";
 import { scopeByRole } from "./roles";
 import { LEADS } from "../data/leads";
 
 const REF = "2026-12-10";
+let leadSequence = 0;
 
 function makeLead(stage: number, overrides: Partial<Lead> = {}): Lead {
+  leadSequence += 1;
+  const id = `LD-TEST-${String(leadSequence).padStart(3, "0")}`;
   const entered: string[] = [];
   for (let index = 0; index <= stage; index += 1) {
     entered.push(`2026-01-${String(1 + index * 4).padStart(2, "0")}`);
   }
   return {
-    id: "LD-TEST",
+    id,
     name: "测试线索",
     owner: "张岚",
     channel: "行业展会",
     spaceType: "独立办公室",
     createdAt: "2026-01-01",
-    stage,
+    status: STAGE_STATUS[stage],
     stageEntered: entered,
     lostAt: null,
     lostReason: null,
@@ -72,7 +75,9 @@ describe("漏斗数量与单调不增", () => {
     const cohort = LEADS.filter((lead) => inRange(lead.createdAt, quarterRange(REF)));
     const funnel = buildFunnel(cohort, { reference: REF, compare: false });
     STAGES.forEach((_, index) => {
-      expect(funnel.stages[index].count).toBe(cohort.filter((lead) => lead.stage >= index).length);
+      expect(funnel.stages[index].count).toBe(
+        cohort.filter((lead) => STAGE_STATUS.indexOf(lead.status) >= index).length,
+      );
     });
     expect(funnel.cohortSize).toBe(cohort.length);
   });
@@ -90,6 +95,63 @@ describe("漏斗数量与单调不增", () => {
       expect(failure.message).toContain("演示分组");
       expect(failure.counts).toEqual([10, 12, 5, 2, 1, 0]);
     }
+  });
+});
+
+describe("六层数量由线索状态派生（独立复算）", () => {
+  // 本组用例不调用 funnel.ts 的统计函数：状态序、区间过滤、去重计数全部在用例内用原始数组完成，
+  // 用来证明 buildFunnel 的数字确实来自 244 条线索的 status，而不是先生成六层数字再断言单调。
+  const STATUS_ORDER = ["new", "valid", "contacted", "viewed", "quoted", "signed"];
+
+  function independentCounts(start: string, end: string): number[] {
+    const inWindow = LEADS.filter((lead) => lead.createdAt >= start && lead.createdAt <= end);
+    return STATUS_ORDER.map((_, stage) => {
+      const ids = new Set(
+        inWindow
+          .filter((lead) => STATUS_ORDER.indexOf(lead.status) >= stage)
+          .map((lead) => lead.id),
+      );
+      return ids.size;
+    });
+  }
+
+  it("原始数组按区间与状态过滤去重后，与 buildFunnel 逐层相等", () => {
+    const start = "2026-10-01";
+    const end = "2026-12-10";
+    const independent = independentCounts(start, end);
+    const inWindow = LEADS.filter((lead) => lead.createdAt >= start && lead.createdAt <= end);
+    expect(inWindow).toHaveLength(48);
+    expect(independent).toEqual([48, 39, 35, 20, 13, 7]);
+    const funnel = buildFunnel(inWindow, { reference: REF, compare: false });
+    expect(funnel.stages.map((stage) => stage.count)).toEqual(independent);
+  });
+
+  it("单调来自集合包含：第 k+1 层的线索 id 集合是第 k 层的子集", () => {
+    const inWindow = LEADS.filter(
+      (lead) => lead.createdAt >= "2026-10-01" && lead.createdAt <= "2026-12-10",
+    );
+    const idSets = STATUS_ORDER.map(
+      (_, stage) =>
+        new Set(
+          inWindow
+            .filter((lead) => STATUS_ORDER.indexOf(lead.status) >= stage)
+            .map((lead) => lead.id),
+        ),
+    );
+    for (let stage = 1; stage < idSets.length; stage += 1) {
+      for (const id of idSets[stage]) expect(idSets[stage - 1].has(id)).toBe(true);
+      expect(idSets[stage].size).toBeLessThanOrEqual(idSets[stage - 1].size);
+    }
+  });
+
+  it("同一派生规则在本月区间同样成立（8 条）", () => {
+    const independent = independentCounts("2026-12-01", "2026-12-10");
+    expect(independent[0]).toBe(8);
+    const inWindow = LEADS.filter(
+      (lead) => lead.createdAt >= "2026-12-01" && lead.createdAt <= "2026-12-10",
+    );
+    const funnel = buildFunnel(inWindow, { reference: REF, compare: false });
+    expect(funnel.stages.map((stage) => stage.count)).toEqual(independent);
   });
 });
 
@@ -232,8 +294,8 @@ describe("下钻过滤", () => {
   it("只返回已到达该层的线索并按进入日期倒序", () => {
     const cohort = LEADS.filter((lead) => inRange(lead.createdAt, quarterRange(REF)));
     const rows = leadsAtStage(cohort, 3);
-    expect(rows.length).toBe(countAtStage(cohort, 3));
-    expect(rows.every((lead) => lead.stage >= 3)).toBe(true);
+    expect(rows.length).toBe(countDistinctLeadsAtStage(cohort, 3));
+    expect(rows.every((lead) => STAGE_STATUS.indexOf(lead.status) >= 3)).toBe(true);
     for (let index = 1; index < rows.length; index += 1) {
       expect(rows[index - 1].stageEntered[3] >= rows[index].stageEntered[3]).toBe(true);
     }
