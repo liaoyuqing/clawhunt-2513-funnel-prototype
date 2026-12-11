@@ -1,0 +1,14 @@
+
+> funnel-prototype-2513@1.0.0 build
+> tsc -b && vite build && node scripts/inline-dist.mjs
+
+vite v5.4.20 building for production...
+transforming...
+✓ 3905 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.41 kB │ gzip:  0.33 kB
+dist/assets/index-Db87Lz9_.css   82.46 kB │ gzip: 10.17 kB
+dist/assets/index-ChItdjm0.js   241.60 kB │ gzip: 82.09 kB
+✓ built in 29.19s
+inlined dist/index.html -> 329406 bytes

@@ -1,0 +1,71 @@
+# 验收项对照表
+
+每条验收项（AC）对应的实现位置、单测用例、运行截图与核对方式如下。测试原始输出见同目录 `vitest.log`（29 条全部通过，约 24 秒），类型检查见 `typecheck.log`，构建见 `build.log`。
+
+## AC1 六层漏斗：数量、层间转化率、平均停留天数，数量逐层不增
+
+- 实现：`src/lib/stages.ts` 定义六层与口径；`src/lib/funnel.ts` 的 `buildFunnel` 聚合，每次聚合后调用 `assertMonotonic` 校验数量非负且逐层不增，违反时抛 `FunnelInvariantError`（`code: "FUNNEL_NOT_MONOTONIC"`），页面转为报错态；`src/components/FunnelBoard.tsx` 渲染
+- 单测：
+  - 真实数据集在任一季度、月份、维度分组下数量逐层不增
+  - 每层数量等于已到达该层的线索条数
+  - 断言函数对乱序、负数与层数不符的输入抛错
+  - 渲染六层，数量逐层不增，并显示转化率与平均停留天数
+- 截图：`docs/screens/01-funnel-default.png`（48/39/35/20/13/7，转化 100.0/81.3/89.7/57.1/65.0/53.8，停留 8.6/10.7/10.3/9.5/10.4/6.0 天）
+- 核对：`layer-0-count` 到 `layer-5-count` 依次读取，确认非增；`unit-note` 说明断言机制
+
+## AC2 对比上一周期：两期数值与差值与百分比
+
+- 实现：`buildFunnel` 接收 `compare` 与 `previousCohort`，逐层输出 `previousCount`、`countDelta`、`countDeltaPct`、`previousConversion`、`conversionDeltaPp`、`dwellDeltaDays`；`FunnelBoard` 在开关开启时多渲染一行对比信息
+- 单测：
+  - 按上期基数计算绝对差、百分比与转化率百分点差
+  - 关闭对比时不返回上期数值
+  - 上期为零时百分比差为 null，绝对差仍可计算
+  - 开启后每层显示两期数值、差值与百分比
+- 截图：`docs/screens/02-compare.png`（首层 本期 48 ｜ 上期 51 ｜ 差值 -3（-5.9%）；第二层 -1（-2.5%）、转化率 78.4% → 81.3%（+2.8 pp））
+- 核对：`layer-0-compare`、`layer-0-delta`（负值带 `delta-down` 样式）
+
+## AC3 点击层下钻抽屉与线索详情
+
+- 实现：`App.tsx` 记录 `drawerStage`，`leadsAtStage` 过滤该层线索并按进入日期倒序；`DrillDrawer.tsx` 用 TDesign Drawer 展示线索名称、负责人、进入该层日期、停留天数，每行可跳转；`LeadDetailView.tsx` 是原型内的线索详情页，可返回
+- 单测：
+  - 只返回已到达该层的线索并按进入日期倒序
+  - 分组过滤后下钻只包含该组成员
+  - 点击层打开抽屉，行数等于该层数量并含负责人、进入日期与停留天数
+  - 抽屉行可进入线索详情页并返回漏斗
+  - 切换到分组后下钻只包含该组线索
+- 截图：`03-drill-drawer.png`（35 行，首行 启垧数字 LD-0238 / 陈骏 / 2026-12-09 / 1 天）、`04-lead-detail.png`（详情页与阶段轨迹）
+- 核对：`drill-row` 数量、`drill-title`、`detail-name`、`detail-back`
+
+## AC4 三种状态：空态、样本不足、报错态
+
+- 实现：`src/lib/funnel.ts` 的 `SAMPLE_THRESHOLD = 10` 与 `insufficientSample`；`StateFrames.tsx` 的 `EmptyState`、`ErrorState`、`LoadingState`；`FilterBar` 的演示状态按钮用于切换加载与报错
+- 单测：
+  - 线索数低于 10 时标记样本不足
+  - 空集返回空态标记且各层数量为零
+  - 本月仅 8 条线索时显示样本不足提示
+  - 自定义到没有线索的区间时显示整页空态并可回到本季度
+  - 报错态显示错误信息，重试后回到漏斗
+  - 加载态显示加载提示
+- 截图：`05-sample-insufficient.png`（8 条 + 黄色提示条）、`06-empty.png`（所选时间范围暂无线索）、`07-error.png`（漏斗数据加载失败 + 重试）、`08-loading.png`（加载中）
+- 核对：`sample-banner`、`state-empty`、`state-error`、`error-message`、`state-loading`
+
+## 附加要求：维度切换、角色权限、时间范围、流失原因、口径悬浮
+
+| 要求 | 实现 | 证据 |
+| --- | --- | --- |
+| 按来源渠道 / 意向空间类型 / 业务员切换 | `summarizeGroups` + `FilterBar` 维度段选 | `09-space-type.png`；单测「维度切换到意向空间类型后分组与上下文同步变化」 |
+| 业务员只能看自己、主管看团队 | `scopeByRole`、`SELF_OWNER`、维度锁定 | `10-salesperson-owner.png`（7 条、仅本人数据）；单测「业务员角色只能看本人数据，业务员维度锁定为本人」「业务员只能看到本人线索，主管看到团队」 |
+| 本月 / 本季度 / 自定义 | `resolveRange`、`monthRange`、`quarterRange`、`previousRange` | 05 / 06 截图；单测覆盖区间与上期计算 |
+| 流失原因分布条形图 | `computeLossReasons` + `LossReasons.tsx` | 01 截图右侧卡片；单测「五种流失原因固定返回，占比合计为 100%」 |
+| 悬浮显示计算口径 | 层名按钮的 `onMouseEnter` / `onFocus` 与 `calc-tip` | 单测「悬浮层名显示该层计算口径」 |
+
+## 复跑方式
+
+```bash
+npm install
+npm test                 # 29 条：逻辑 17 + 界面 12
+npm run typecheck
+npm run build            # 产出双击可用的 dist/index.html
+```
+
+截图复跑需要 Node 侧构建产物与浏览器自动化环境，原型本身不依赖截图；`docs/screens/README.md` 已给出每张截图的元素选择器与期望文本，可在任意浏览器控制台逐条复核。

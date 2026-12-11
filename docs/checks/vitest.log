@@ -1,0 +1,38 @@
+
+ RUN  v2.1.9 <repo>
+
+ ✓ src/lib/funnel.test.ts > 漏斗数量与单调不增 > 真实数据集在任一季度、月份、维度分组下数量逐层不增
+ ✓ src/lib/funnel.test.ts > 漏斗数量与单调不增 > 每层数量等于已到达该层的线索条数
+ ✓ src/lib/funnel.test.ts > 漏斗数量与单调不增 > 断言函数对乱序、负数与层数不符的输入抛错
+ ✓ src/lib/funnel.test.ts > 周期对比差值 > 按上期基数计算绝对差、百分比与转化率百分点差
+ ✓ src/lib/funnel.test.ts > 周期对比差值 > 关闭对比时不返回上期数值
+ ✓ src/lib/funnel.test.ts > 周期对比差值 > 上期为零时百分比差为 null，绝对差仍可计算
+ ✓ src/lib/funnel.test.ts > 周期对比差值 > 首层转化率为 100%，其后为本层除以上一层
+ ✓ src/lib/funnel.test.ts > 停留天数 > 进入下一层的按两层日期差计算，仍在层内的截至参考日
+ ✓ src/lib/funnel.test.ts > 停留天数 > 流失线索按流失日期截断停留天数
+ ✓ src/lib/funnel.test.ts > 停留天数 > 平均停留天数按层内线索求均值并保留一位小数
+ ✓ src/lib/funnel.test.ts > 样本阈值与空态分支 > 线索数低于 10 时标记样本不足
+ ✓ src/lib/funnel.test.ts > 样本阈值与空态分支 > 空集返回空态标记且各层数量为零
+ ✓ src/lib/funnel.test.ts > 下钻过滤 > 只返回已到达该层的线索并按进入日期倒序
+ ✓ src/lib/funnel.test.ts > 下钻过滤 > 分组过滤后下钻只包含该组成员
+ ✓ src/lib/funnel.test.ts > 流失原因与分组汇总 > 五种流失原因固定返回，占比合计为 100%
+ ✓ src/lib/funnel.test.ts > 流失原因与分组汇总 > 分组汇总的每行同样满足逐层不增
+ ✓ src/lib/funnel.test.ts > 角色可见范围 > 业务员只能看到本人线索，主管看到团队
+ ✓ src/components/App.test.tsx > 漏斗主画板 > 渲染六层，数量逐层不增，并显示转化率与平均停留天数
+ ✓ src/components/App.test.tsx > 漏斗主画板 > 悬浮层名显示该层计算口径
+ ✓ src/components/App.test.tsx > 对比上一周期 > 开启后每层显示两期数值、差值与百分比
+ ✓ src/components/App.test.tsx > 下钻抽屉 > 点击层打开抽屉，行数等于该层数量并含负责人、进入日期与停留天数
+ ✓ src/components/App.test.tsx > 下钻抽屉 > 抽屉行可进入线索详情页并返回漏斗
+ ✓ src/components/App.test.tsx > 下钻抽屉 > 切换到分组后下钻只包含该组线索
+ ✓ src/components/App.test.tsx > 样本不足与空态 > 本月仅 8 条线索时显示样本不足提示
+ ✓ src/components/App.test.tsx > 样本不足与空态 > 自定义到没有线索的区间时显示整页空态并可回到本季度
+ ✓ src/components/App.test.tsx > 加载与报错状态 > 报错态显示错误信息，重试后回到漏斗
+ ✓ src/components/App.test.tsx > 加载与报错状态 > 加载态显示加载提示
+ ✓ src/components/App.test.tsx > 维度与角色 > 维度切换到意向空间类型后分组与上下文同步变化
+ ✓ src/components/App.test.tsx > 维度与角色 > 业务员角色只能看本人数据，业务员维度锁定为本人
+
+ Test Files  2 passed (2)
+      Tests  29 passed (29)
+   Start at  10:55:08
+   Duration  22.64s (transform 9.65s, setup 895ms, collect 15.03s, tests 1.91s, environment 1.83s, prepare 322ms)
+
