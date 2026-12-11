@@ -10,6 +10,6 @@ computing gzip size...
 dist/index.html                   0.41 kB │ gzip:  0.33 kB
 dist/assets/index-DdjDMaKK.css   83.50 kB │ gzip: 10.34 kB
 dist/assets/index-H_uX5pt8.js   244.57 kB │ gzip: 82.87 kB
-✓ built in 32.80s
-dist/index.html -> 333728 bytes
-prototype/index.html -> 333728 bytes
+✓ built in 29.01s
+dist/index.html -> 333714 bytes
+prototype/index.html -> 333714 bytes
