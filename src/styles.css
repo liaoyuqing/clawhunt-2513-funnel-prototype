@@ -511,6 +511,12 @@ p {
   color: var(--td-text-disabled);
 }
 
+.tip-period {
+  margin-top: 6px !important;
+  padding-top: 6px;
+  border-top: 1px dashed var(--td-border-level-2);
+}
+
 .layer-bar-cell {
   display: flex;
   flex-direction: column;
@@ -593,6 +599,17 @@ p {
 
 .compare-line .sep {
   color: var(--td-border-level-2);
+}
+
+.compare-note {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--td-brand-color);
+  background: #f2f6ff;
+  border-radius: 0 var(--td-radius-default) var(--td-radius-default) 0;
+  font-size: 12px;
+  color: var(--td-text-secondary);
+  line-height: 1.6;
 }
 
 .delta-up {

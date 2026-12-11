@@ -9,6 +9,7 @@ interface FunnelBoardProps {
   dimensionLabel: string;
   groupLabel: string;
   range: DateRange;
+  compareNote: string;
   onOpenStage: (stage: number) => void;
 }
 
@@ -18,7 +19,7 @@ function deltaClass(value: number | null): string {
 }
 
 export function FunnelBoard(props: FunnelBoardProps) {
-  const { data, dimensionLabel, groupLabel, range, onOpenStage } = props;
+  const { data, dimensionLabel, groupLabel, range, compareNote, onOpenStage } = props;
   const [activeTip, setActiveTip] = useState<number | null>(null);
   const base = data.stages[0]?.count ?? 0;
   const signed = data.stages[data.stages.length - 1]?.count ?? 0;
@@ -53,6 +54,10 @@ export function FunnelBoard(props: FunnelBoardProps) {
         </div>
       ) : null}
 
+      {data.compare ? (
+        <p className="compare-note" data-testid="compare-note">{compareNote}</p>
+      ) : null}
+
       <div className="funnel-body" data-testid="funnel-board">
         {data.stages.map((stage) => {
           const share = base > 0 ? (stage.count / base) * 100 : 0;
@@ -81,6 +86,7 @@ export function FunnelBoard(props: FunnelBoardProps) {
                     <strong>{stage.name} 计算口径</strong>
                     <p>{stage.definition}</p>
                     <p className="tip-dwell">{stage.dwellNote}</p>
+                    {data.compare ? <p className="tip-period">{compareNote}</p> : null}
                   </div>
                 ) : null}
               </div>

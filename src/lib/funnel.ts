@@ -247,7 +247,6 @@ export interface DataScope {
   dimension: DimensionKey;
   group: string;
   range: { start: string; end: string };
-  previousRange: { start: string; end: string };
   reference: string;
   compare: boolean;
 }

@@ -13,7 +13,7 @@ import {
   lossTotal,
   summarizeGroups,
 } from "./funnel";
-import { inRange, monthRange, quarterRange } from "./date";
+import { inRange, monthRange, previousPeriod, previousPeriodNote, quarterRange } from "./date";
 import { SAMPLE_THRESHOLD, STAGES } from "./stages";
 import { scopeByRole } from "./roles";
 import { LEADS } from "../data/leads";
@@ -90,6 +90,35 @@ describe("漏斗数量与单调不增", () => {
       expect(failure.message).toContain("演示分组");
       expect(failure.counts).toEqual([10, 12, 5, 2, 1, 0]);
     }
+  });
+});
+
+describe("自然周期对比口径", () => {
+  it("本月对上一自然月，本季度对上一自然季度，自定义等长前移", () => {
+    const month = previousPeriod(monthRange(REF), "month");
+    expect(month.mode).toBe("natural_month");
+    expect(month.previous).toEqual({ start: "2026-11-01", end: "2026-11-30" });
+    expect(month.periodEnd).toBe("2026-12-31");
+    expect(month.partial).toBe(true);
+
+    const quarter = previousPeriod(quarterRange(REF), "quarter");
+    expect(quarter.mode).toBe("natural_quarter");
+    expect(quarter.previous).toEqual({ start: "2026-07-01", end: "2026-09-30" });
+    expect(quarter.periodEnd).toBe("2026-12-31");
+    expect(quarter.partial).toBe(true);
+
+    const custom = previousPeriod({ start: "2026-11-01", end: "2026-11-30" }, "custom");
+    expect(custom.mode).toBe("custom_shift");
+    expect(custom.previous).toEqual({ start: "2026-10-02", end: "2026-10-31" });
+    expect(custom.partial).toBe(false);
+  });
+
+  it("对比说明写明季度至今、上一自然季度全量与时间进度差异", () => {
+    const range = quarterRange(REF);
+    const note = previousPeriodNote(range, previousPeriod(range, "quarter"));
+    expect(note).toContain("当前区间为季度至今（2026-10-01 至 2026-12-10）");
+    expect(note).toContain("对比区间为上一自然季度全量（2026-07-01 至 2026-09-30）");
+    expect(note).toContain("差值含时间进度差异");
   });
 });
 

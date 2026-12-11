@@ -6,7 +6,8 @@ import {
   formatRange,
   inRange,
   monthRange,
-  previousRange,
+  previousPeriod,
+  previousPeriodNote,
   quarterRange,
 } from "./lib/date";
 import type { DemoState, DimensionKey, Lead, RangePreset, Role } from "./lib/types";
@@ -53,14 +54,20 @@ export default function App() {
   const rangeValid = daysBetween(range.start, range.end) >= 0;
   const rangeText = rangeValid ? formatRange(range) : "起始日期晚于结束日期";
 
+  const comparison = useMemo(() => previousPeriod(range, preset), [range, preset]);
+  const compareNote = useMemo(
+    () => previousPeriodNote(range, comparison),
+    [range, comparison],
+  );
+
   const roleLeads = useMemo(() => scopeByRole(LEADS, role), [role]);
   const cohortAll = useMemo(
     () => roleLeads.filter((lead) => inRange(lead.createdAt, range)),
     [roleLeads, range],
   );
   const previousCohortAll = useMemo(
-    () => roleLeads.filter((lead) => inRange(lead.createdAt, previousRange(range))),
-    [roleLeads, range],
+    () => roleLeads.filter((lead) => inRange(lead.createdAt, comparison.previous)),
+    [roleLeads, comparison],
   );
 
   const allow = useMemo(
@@ -159,6 +166,7 @@ export default function App() {
             dimensionLabel={DIMENSION_LABELS[dimension]}
             groupLabel={groupLabel}
             range={range}
+            compareNote={compareNote}
             onOpenStage={(stage) => setDrawerStage(stage)}
           />
           <LossReasons rows={lossRows} dimensionLabel={DIMENSION_LABELS[dimension]} />

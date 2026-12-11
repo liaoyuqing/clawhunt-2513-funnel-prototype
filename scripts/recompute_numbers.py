@@ -2,7 +2,8 @@
 """纯标准库复刻前端的数据生成与漏斗聚合，用于在正文之外独立核对六层数字。
 
 与 src/data/leads.ts、src/lib/funnel.ts 同源同口径：同样的 mulberry32 种子推进、
-同样的阶段推进概率与最短天数、同样的停留天数定义、同样的上一周期推导。
+同样的阶段推进概率与最短天数、同样的停留天数定义、同样的自然周期对齐。
+本月对比上一自然月、本季度对比上一自然季度、自定义对比等长前移窗口。
 不依赖 node_modules，也不读取任何前端文件，只按同一规则重算一遍。
 
 用法：python scripts/recompute_numbers.py
@@ -38,7 +39,7 @@ LOSS_WEIGHTS = [0.3, 0.25, 0.18, 0.2, 0.07]
 NOTE_COUNT = 8
 
 EXPECTED_COUNTS = [48, 39, 35, 20, 13, 7]
-EXPECTED_PREVIOUS_COUNTS = [51, 40, 33, 17, 10, 4]
+EXPECTED_PREVIOUS_COUNTS = [67, 54, 44, 23, 14, 5]
 
 
 def js_round(value):
@@ -186,9 +187,37 @@ def average_dwell(leads, stage):
     return js_round((sum(values) / len(values)) * 10) / 10
 
 
-def previous_range(start, end):
+def month_start(iso):
+    return iso[:8] + "01"
+
+
+def month_end(iso):
+    year, month = int(iso[:4]), int(iso[5:7])
+    return "%04d-%02d-%02d" % (year, month, last_day_of_month(year, month))
+
+
+def quarter_start(iso):
+    year, month = int(iso[:4]), int(iso[5:7])
+    first = (month - 1) // 3 * 3 + 1
+    return "%04d-%02d-01" % (year, first)
+
+
+def quarter_end(iso):
+    start = quarter_start(iso)
+    year, month = int(start[:4]), int(start[5:7]) + 2
+    return "%04d-%02d-%02d" % (year, month, last_day_of_month(year, month))
+
+
+def previous_period(start, end, preset):
+    """三分支：本月对上一自然月、本季度对上一自然季度、自定义等长前移。"""
+    if preset == "month":
+        prev_end = add_days(month_start(end), -1)
+        return month_start(prev_end), prev_end, "natural_month", end < month_end(end)
+    if preset == "quarter":
+        prev_end = add_days(quarter_start(end), -1)
+        return quarter_start(prev_end), prev_end, "natural_quarter", end < quarter_end(end)
     length = days_between(start, end) + 1
-    return add_days(start, -length), add_days(start, -1)
+    return add_days(start, -length), add_days(end, -length), "custom_shift", False
 
 
 def funnel(leads):
@@ -209,33 +238,50 @@ def fmt(value, suffix=""):
 def main():
     leads = generate_leads()
     start, end = "2026-10-01", REFERENCE_DATE
-    prev_start, prev_end = previous_range(start, end)
+    prev_start, prev_end, mode, partial = previous_period(start, end, "quarter")
     cohort = [lead for lead in leads if in_range(lead, start, end)]
     previous = [lead for lead in leads if in_range(lead, prev_start, prev_end)]
 
     counts, conversions, dwells = funnel(cohort)
-    prev_counts, prev_conversions, prev_dwells = funnel(previous)
+    prev_counts, prev_conversions, _prev_dwells = funnel(previous)
+
+    branches = []
+    for preset, cur_start, cur_end in (
+        ("month", "2026-12-01", REFERENCE_DATE),
+        ("quarter", start, end),
+        ("custom", "2026-11-01", "2026-11-30"),
+    ):
+        b_start, b_end, b_mode, b_partial = previous_period(cur_start, cur_end, preset)
+        branches.append((preset, cur_start, cur_end, b_start, b_end, b_mode, b_partial))
 
     lines = []
     lines.append("招商漏斗数字复现（纯 Python 标准库，无第三方依赖）")
     lines.append("数据：%d 条虚构线索，种子 %d，参考日 %s" % (len(leads), SEED, REFERENCE_DATE))
     lines.append("口径：主管（团队）/ 来源渠道 / 全部")
+    lines.append("对比规则：本月→上一自然月，本季度→上一自然季度全量，自定义→等长前移窗口")
+    lines.append("")
+    lines.append("三分支区间（离线断言）")
+    for preset, cur_start, cur_end, b_start, b_end, b_mode, b_partial in branches:
+        lines.append("range=%s current=%s..%s previous=%s..%s mode=%s partial=%s" % (
+            preset, cur_start, cur_end, b_start, b_end, b_mode, str(b_partial).lower()))
     lines.append("")
     lines.append("当前周期 %s 至 %s，线索 %d 条" % (start, end, counts[0]))
-    lines.append("%-8s %6s %10s %12s %10s %8s" % ("层级", "数量", "层间转化", "平均停留", "上期数量", "差值"))
+    lines.append("%-8s %6s %10s %12s %10s %10s %8s" % (
+        "层级", "数量", "层间转化", "平均停留", "上期数量", "上期转化", "差值"))
     for index, name in enumerate(STAGE_NAMES):
-        lines.append("%-8s %6d %10s %12s %10d %8s" % (
+        lines.append("%-8s %6d %10s %12s %10d %10s %8s" % (
             name,
             counts[index],
             fmt(conversions[index], "%"),
             fmt(dwells[index], " 天"),
             prev_counts[index],
+            fmt(prev_conversions[index], "%"),
             "%+d" % (counts[index] - prev_counts[index]),
         ))
     lines.append("")
-    lines.append("上期 %s 至 %s，线索 %d 条，六层 %s" % (prev_start, prev_end, prev_counts[0],
-                                                     "/".join(str(value) for value in prev_counts)))
-    lines.append("上期平均停留 %s" % " / ".join(fmt(value, " 天") for value in prev_dwells))
+    lines.append("对比区间 %s 至 %s（上一自然季度全量，mode=%s），线索 %d 条，六层 %s" % (
+        prev_start, prev_end, mode, prev_counts[0], "/".join(str(value) for value in prev_counts)))
+    lines.append("差值（数量）%s" % " / ".join("%+d" % (counts[index] - prev_counts[index]) for index in range(6)))
     lines.append("")
 
     checks = []
@@ -243,9 +289,15 @@ def main():
     checks.append(("首层数量 48", counts[0] == 48))
     checks.append(("六层数量 %s" % "/".join(str(value) for value in EXPECTED_COUNTS), counts == EXPECTED_COUNTS))
     checks.append(("数量逐层不增", all(counts[index] <= counts[index - 1] for index in range(1, 6))))
-    checks.append(("上期六层 %s" % "/".join(str(value) for value in EXPECTED_PREVIOUS_COUNTS),
+    checks.append(("本月分支 current=12-01..12-10 previous=2026-11-01..2026-11-30 mode=natural_month",
+                   branches[0][3:6] == ("2026-11-01", "2026-11-30", "natural_month")))
+    checks.append(("本季度分支 current=10-01..12-10 previous=2026-07-01..2026-09-30 mode=natural_quarter",
+                   (prev_start, prev_end, mode) == ("2026-07-01", "2026-09-30", "natural_quarter")))
+    checks.append(("自定义分支 current=2026-11-01..2026-11-30 previous=2026-10-02..2026-10-31 mode=custom_shift",
+                   branches[2][3:6] == ("2026-10-02", "2026-10-31", "custom_shift")))
+    checks.append(("对比期六层 %s" % "/".join(str(value) for value in EXPECTED_PREVIOUS_COUNTS),
                    prev_counts == EXPECTED_PREVIOUS_COUNTS))
-    checks.append(("上期数量逐层不增", all(prev_counts[index] <= prev_counts[index - 1] for index in range(1, 6))))
+    checks.append(("对比期数量逐层不增", all(prev_counts[index] <= prev_counts[index - 1] for index in range(1, 6))))
 
     lines.append("自检（与 docs/checks/ac-checklist.md 记录逐项比对）")
     ok = True

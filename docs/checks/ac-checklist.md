@@ -1,6 +1,6 @@
 # 验收项对照表
 
-每条验收项（AC）对应的实现位置、单测用例、运行截图与核对方式如下。测试原始输出见同目录 `vitest.log`（29 条全部通过，约 24 秒），类型检查见 `typecheck.log`，构建见 `build.log`。
+每条验收项（AC）对应的实现位置、单测用例、运行截图与核对方式如下。测试原始输出见同目录 `vitest.log`（31 条全部通过），类型检查见 `typecheck.log`，构建见 `build.log`。
 
 ## AC1 六层漏斗：数量、层间转化率、平均停留天数，数量逐层不增
 
@@ -15,14 +15,16 @@
 
 ## AC2 对比上一周期：两期数值与差值与百分比
 
-- 实现：`buildFunnel` 接收 `compare` 与 `previousCohort`，逐层输出 `previousCount`、`countDelta`、`countDeltaPct`、`previousConversion`、`conversionDeltaPp`、`dwellDeltaDays`；`FunnelBoard` 在开关开启时多渲染一行对比信息
+- 实现：`previousPeriod(range, preset)` 三分支返回 `{ previous, mode, periodEnd, partial }`；本月对上一自然月、本季度对上一自然季度、自定义对等长前移窗口。`buildFunnel` 接收 `compare` 与 `previousCohort`，逐层输出 `previousCount`、`countDelta`、`countDeltaPct`、`previousConversion`、`conversionDeltaPp`、`dwellDeltaDays`；`previousPeriodNote` 生成固定说明，`FunnelBoard` 在开关开启时渲染该行
 - 单测：
+  - 自然周期三支：本月=2026-11-01..11-30、本季度=2026-07-01..09-30、自定义 2026-11-01..11-30=2026-10-02..10-31
+  - 对比说明含「季度至今」「上一自然季度全量」「差值含时间进度差异」
   - 按上期基数计算绝对差、百分比与转化率百分点差
   - 关闭对比时不返回上期数值
   - 上期为零时百分比差为 null，绝对差仍可计算
   - 开启后每层显示两期数值、差值与百分比
-- 截图：`docs/screens/02-compare.png`（首层 本期 48 ｜ 上期 51 ｜ 差值 -3（-5.9%）；第二层 -1（-2.5%）、转化率 78.4% → 81.3%（+2.8 pp））
-- 核对：`layer-0-compare`、`layer-0-delta`（负值带 `delta-down` 样式）
+- 截图：`docs/screens/02-compare.png`（首层 本期 48 ｜ 上期 67 ｜ 差值 -19（-28.4%）；第二层 -15（-27.8%）、转化率 80.6% → 81.3%（+0.7 pp）；顶部含季度至今说明）
+- 核对：`compare-note`、`layer-0-compare`、`layer-0-delta`（负值带 `delta-down` 样式）
 
 ## AC3 点击层下钻抽屉与线索详情
 
@@ -55,16 +57,16 @@
 | --- | --- | --- |
 | 按来源渠道 / 意向空间类型 / 业务员切换 | `summarizeGroups` + `FilterBar` 维度段选 | `09-space-type.png`；单测「维度切换到意向空间类型后分组与上下文同步变化」 |
 | 业务员只能看自己、主管看团队 | `scopeByRole`、`SELF_OWNER`、维度锁定 | `10-salesperson-owner.png`（7 条、仅本人数据）；单测「业务员角色只能看本人数据，业务员维度锁定为本人」「业务员只能看到本人线索，主管看到团队」 |
-| 本月 / 本季度 / 自定义 | `resolveRange`、`monthRange`、`quarterRange`、`previousRange` | 05 / 06 截图；单测覆盖区间与上期计算 |
+| 本月 / 本季度 / 自定义 | `resolveRange`、`monthRange`、`quarterRange`、`previousPeriod` | 05 / 06 截图；单测覆盖区间与三分支对比口径 |
 | 流失原因分布条形图 | `computeLossReasons` + `LossReasons.tsx` | 01 截图右侧卡片；单测「五种流失原因固定返回，占比合计为 100%」 |
 | 悬浮显示计算口径 | 层名按钮的 `onMouseEnter` / `onFocus` 与 `calc-tip` | 单测「悬浮层名显示该层计算口径」 |
-| 六层数字可脱离前端复现 | `scripts/recompute_numbers.py`（与 TS 同源同口径的纯标准库复刻） | `docs/checks/numbers.txt`：48/39/35/20/13/7 与上期 51/40/33/17/10/4，脚本内置断言 |
+| 六层数字可脱离前端复现 | `scripts/recompute_numbers.py`（与 TS 同源同口径的纯标准库复刻） | `docs/checks/numbers.txt`：48/39/35/20/13/7 与对比期 67/54/44/23/14/5，三分支区间与 9 项断言均 OK |
 
 ## 复跑方式
 
 ```bash
 npm install
-npm test                 # 29 条：逻辑 17 + 界面 12
+npm test                 # 31 条：逻辑 19 + 界面 12
 npm run typecheck
 npm run build            # 产出 dist/index.html 与 prototype/index.html，两者均双击可用
 python scripts/recompute_numbers.py  # 纯标准库重算六层数量，输出到 docs/checks/numbers.txt

@@ -3,7 +3,7 @@
 会员空间平台招商业务员工作台的**漏斗分析原型**：六层阶段转化、层间下钻、周期对比、维度切换、流失原因分布。纯静态前端，不依赖后端与数据库，页面内全部数量均为虚构值。
 
 - 技术栈：React 18 + TypeScript 5 + Vite 5 + TDesign React 1.19（Drawer、Button、Loading）
-- 交付形态：静态前端原型 + 可运行本地预览。仓库内已提交自包含单文件 `prototype/index.html`（329406 字节，JS 与 CSS 全部内联），**双击即可运行，无需安装依赖、无需起服务**；`npm run build` 会再生成一份同内容的 `dist/index.html` 供本地预览
+- 交付形态：静态前端原型 + 可运行本地预览。仓库内已提交自包含单文件 `prototype/index.html`（331303 字节，JS 与 CSS 全部内联），**双击即可运行，无需安装依赖、无需起服务**；`npm run build` 会再生成一份同内容的 `dist/index.html` 供本地预览
 - 数据：`src/data/leads.ts` 用固定随机种子生成 244 条虚构线索，参考日固定为 2026-12-10，任何机器上结果一致
 
 ## 快速开始
@@ -16,7 +16,7 @@ npm run dev        # 开发预览（热更新）
 npm run build      # 类型检查 + 构建 + 内联，同时产出 dist/index.html 与 prototype/index.html
 npm run preview    # 以静态服务方式预览构建产物，默认 4173 端口
 
-npm test           # 29 条测试：逻辑 17 条 + 界面交互 12 条
+npm test           # 31 条测试：逻辑 19 条 + 界面交互 12 条
 npm run typecheck  # 仅做 TypeScript 类型检查
 ```
 
@@ -43,9 +43,11 @@ npm run typecheck  # 仅做 TypeScript 类型检查
 
 ### AC2 对比上一周期
 
-筛选条右侧「对比上一周期」开关。开启后每层多出一行对比信息：本期数量、上期数量、数量差值（带正负号）、数量变化百分比、转化率变化（百分点）。上一周期取与当前区间等长且紧邻其前的区间；自定义区间同理。
+筛选条右侧「对比上一周期」开关。开启后每层多出一行对比信息：本期数量、上期数量、数量差值（带正负号）、数量变化百分比、转化率变化（百分点）。
 
-默认视图开启对比后首层显示：本期 48、上期 51、差值 -3（-5.9%）；第二层 39 对 40、-1（-2.5%）、转化率 78.4% → 81.3%（+2.8 pp）。
+对比口径按自然周期对齐：本月对比上一自然月全量，本季度对比上一自然季度全量，自定义对比等长前移窗口（起止各左移窗口长度）。当前季度尚未结束（数据截至参考日 2026-12-10），漏斗上方与每层悬浮口径固定说明：「当前区间为季度至今（2026-10-01 至 2026-12-10），对比区间为上一自然季度全量（2026-07-01 至 2026-09-30），差值含时间进度差异」。
+
+默认视图开启对比后首层显示：本期 48、上期 67、差值 -19（-28.4%）；第二层 39 对 54、-15（-27.8%）、转化率 80.6% → 81.3%（+0.7 pp）。
 
 ### AC3 层级下钻与线索详情
 
@@ -102,17 +104,17 @@ prototype/index.html       自包含单文件原型（已提交，双击即用�
 scripts/export-static-html.mjs 构建后内联 JS/CSS，写出 dist/index.html 与 prototype/index.html
 scripts/recompute_numbers.py   纯标准库复刻漏斗数字，脱离前端核对六层数量
 docs/checks/               测试、类型检查、构建日志与 AC 对照表
-docs/screens/              11 张运行截图与 DOM 对照表
+docs/screens/              12 张运行截图与 DOM 对照表
 docs/interaction-guide.md  逐条交互说明
 ```
 
 ## 测试与证据
 
-- `docs/checks/vitest.log`：29 条测试全部通过的原始输出（约 24 秒）
+- `docs/checks/vitest.log`：31 条测试全部通过的原始输出
 - `docs/checks/typecheck.log`、`docs/checks/build.log`：类型检查与构建日志
 - `docs/checks/ac-checklist.md`：每条 AC 对应的测试用例、截图与核对方式
-- `docs/checks/numbers.txt`：`python scripts/recompute_numbers.py` 的输出，六层数量、层间转化、平均停留与上期对照；脚本内置断言，与前端口径不一致时以退出码 1 失败
-- `docs/screens/`：默认漏斗、周期对比、下钻抽屉、线索详情、样本不足、空态、报错、加载、意向空间类型、业务员视角、file:// 打开验证，共 11 张 1440 宽截图；`docs/screens/README.md` 给出元素选择器、期望文本与实测文本对照
+- `docs/checks/numbers.txt`：`python scripts/recompute_numbers.py` 的输出，三分支对比区间、六层数量、层间转化、平均停留与对比期数值；脚本内置断言，与前端口径不一致时以退出码 1 失败
+- `docs/screens/`：默认漏斗、周期对比、下钻抽屉、线索详情、样本不足、空态、报错、加载、意向空间类型、业务员视角、file:// 打开验证，共 12 张 1440 宽截图；`docs/screens/README.md` 给出元素选择器、期望文本与实测文本对照
 
 ## 边界与取舍
 

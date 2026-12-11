@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import App from "../App";
 import { LEADS } from "../data/leads";
-import { inRange, monthRange, previousRange, quarterRange } from "../lib/date";
+import { inRange, monthRange, previousPeriod, quarterRange } from "../lib/date";
 
 const REF = "2026-12-10";
 
@@ -51,7 +51,9 @@ describe("对比上一周期", () => {
     render(<App />);
     const quarter = quarterRange(REF);
     const current = LEADS.filter((lead) => inRange(lead.createdAt, quarter));
-    const previous = LEADS.filter((lead) => inRange(lead.createdAt, previousRange(quarter)));
+    const previous = LEADS.filter(
+      (lead) => inRange(lead.createdAt, previousPeriod(quarter, "quarter").previous),
+    );
     expect(screen.queryByTestId("layer-0-compare")).toBeNull();
 
     await user.click(screen.getByTestId("compare-switch"));
@@ -66,6 +68,13 @@ describe("对比上一周期", () => {
     const percent = ((delta / previous.length) * 100).toFixed(1);
     expect(line).toContain(`${delta > 0 ? "+" : ""}${delta}（${percent}%`);
     expect(screen.getByTestId("layer-0-delta")).toHaveClass("delta-down");
+    expect(screen.getByTestId("compare-note").textContent).toBe(
+      "当前区间为季度至今（2026-10-01 至 2026-12-10），对比区间为上一自然季度全量（2026-07-01 至 2026-09-30），差值含时间进度差异",
+    );
+    await user.hover(screen.getByTestId("layer-0-open"));
+    const tip = await screen.findByTestId("layer-0-calc");
+    expect(tip.textContent).toContain("对比区间为上一自然季度全量（2026-07-01 至 2026-09-30）");
+    expect(tip.textContent).toContain("差值含时间进度差异");
   });
 });
 
