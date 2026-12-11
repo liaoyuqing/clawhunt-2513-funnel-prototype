@@ -10,6 +10,7 @@ interface FunnelBoardProps {
   groupLabel: string;
   range: DateRange;
   compareNote: string;
+  compareLabels: { current: string; previous: string };
   onOpenStage: (stage: number) => void;
 }
 
@@ -19,7 +20,7 @@ function deltaClass(value: number | null): string {
 }
 
 export function FunnelBoard(props: FunnelBoardProps) {
-  const { data, dimensionLabel, groupLabel, range, compareNote, onOpenStage } = props;
+  const { data, dimensionLabel, groupLabel, range, compareNote, compareLabels, onOpenStage } = props;
   const [activeTip, setActiveTip] = useState<number | null>(null);
   const base = data.stages[0]?.count ?? 0;
   const signed = data.stages[data.stages.length - 1]?.count ?? 0;
@@ -56,6 +57,15 @@ export function FunnelBoard(props: FunnelBoardProps) {
 
       {data.compare ? (
         <p className="compare-note" data-testid="compare-note">{compareNote}</p>
+      ) : null}
+
+      {data.compare ? (
+        <div className="compare-head" data-testid="compare-head">
+          <span>指标</span>
+          <span data-testid="compare-current-label">{compareLabels.current}</span>
+          <span data-testid="compare-previous-label">{compareLabels.previous}</span>
+          <span>差值</span>
+        </div>
       ) : null}
 
       <div className="funnel-body" data-testid="funnel-board">
@@ -118,23 +128,36 @@ export function FunnelBoard(props: FunnelBoardProps) {
               </div>
 
               {data.compare ? (
-                <div className="compare-line" data-testid={`layer-${stage.index}-compare`}>
-                  <span>本期 <b>{stage.count}</b></span>
-                  <span className="sep">|</span>
-                  <span>上期 <b>{stage.previousCount ?? "—"}</b></span>
-                  <span className="sep">|</span>
-                  <span>
-                    差值 
-                    <b data-testid={`layer-${stage.index}-delta`} className={deltaClass(stage.countDelta)}>
+                <div className="compare-grid" data-testid={`layer-${stage.index}-compare`}>
+                  <div className="compare-row">
+                    <span className="compare-metric">数量</span>
+                    <span className="compare-val" data-testid={`layer-${stage.index}-count-current`}>{stage.count}</span>
+                    <span className="compare-val" data-testid={`layer-${stage.index}-count-prev`}>{stage.previousCount ?? "—"}</span>
+                    <span className={`compare-delta ${deltaClass(stage.countDelta)}`} data-testid={`layer-${stage.index}-delta`}>
                       {stage.countDelta === null ? "—" : formatDeltaCount(stage.countDelta)}
                       （{stage.countDeltaPct === null ? "—" : `${formatSigned(stage.countDeltaPct)}%`}）
-                    </b>
-                  </span>
-                  <span className="sep">|</span>
-                  <span>
-                    转化率 {formatPercent(stage.previousConversion)} → {formatPercent(stage.conversion)}（
-                    {stage.conversionDeltaPp === null ? "—" : `${formatSigned(stage.conversionDeltaPp)} pp`}）
-                  </span>
+                    </span>
+                  </div>
+                  <div className="compare-row">
+                    <span className="compare-metric">转化率</span>
+                    <span className="compare-val" data-testid={`layer-${stage.index}-conv-current`}>{formatPercent(stage.conversion)}</span>
+                    <span className="compare-val" data-testid={`layer-${stage.index}-conv-prev`}>{formatPercent(stage.previousConversion)}</span>
+                    <span className={`compare-delta ${deltaClass(stage.conversionDeltaPp)}`} data-testid={`layer-${stage.index}-conv-delta`}>
+                      {stage.conversionDeltaPp === null ? "—" : `${formatSigned(stage.conversionDeltaPp)} pp`}
+                    </span>
+                  </div>
+                  <div className="compare-row">
+                    <span className="compare-metric">平均停留</span>
+                    <span className="compare-val" data-testid={`layer-${stage.index}-dwell-current`}>
+                      {stage.dwellDays === null ? "—" : `${stage.dwellDays.toFixed(1)} 天`}
+                    </span>
+                    <span className="compare-val" data-testid={`layer-${stage.index}-dwell-prev`}>
+                      {stage.previousDwell === null ? "—" : `${stage.previousDwell.toFixed(1)} 天`}
+                    </span>
+                    <span className={`compare-delta ${deltaClass(stage.dwellDeltaDays)}`} data-testid={`layer-${stage.index}-dwell-delta`}>
+                      {stage.dwellDeltaDays === null ? "—" : `${formatSigned(stage.dwellDeltaDays)} 天`}
+                    </span>
+                  </div>
                 </div>
               ) : null}
             </div>

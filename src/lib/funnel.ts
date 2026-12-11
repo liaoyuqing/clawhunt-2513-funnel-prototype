@@ -24,6 +24,7 @@ export interface StageMetric {
   dwellDays: number | null;
   previousCount: number | null;
   previousConversion: number | null;
+  previousDwell: number | null;
   countDelta: number | null;
   countDeltaPct: number | null;
   conversionDeltaPp: number | null;
@@ -134,6 +135,7 @@ export function buildFunnel(cohort: Lead[], options: BuildOptions): FunnelData {
       dwellDays: dwell,
       previousCount,
       previousConversion,
+      previousDwell,
       countDelta,
       countDeltaPct,
       conversionDeltaPp,

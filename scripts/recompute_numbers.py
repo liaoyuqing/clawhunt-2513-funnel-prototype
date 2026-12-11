@@ -235,6 +235,13 @@ def fmt(value, suffix=""):
     return ("%.1f" % (js_round(value * 10) / 10)) + suffix
 
 
+def fmt_signed(value, suffix):
+    """带正负号的一位小数，用于两期差值；0 也明确写 +0.0。"""
+    if value is None:
+        return "—"
+    return ("%+.1f" % (js_round(value * 10) / 10)) + suffix
+
+
 def main():
     leads = generate_leads()
     start, end = "2026-10-01", REFERENCE_DATE
@@ -243,7 +250,7 @@ def main():
     previous = [lead for lead in leads if in_range(lead, prev_start, prev_end)]
 
     counts, conversions, dwells = funnel(cohort)
-    prev_counts, prev_conversions, _prev_dwells = funnel(previous)
+    prev_counts, prev_conversions, prev_dwells = funnel(previous)
 
     branches = []
     for preset, cur_start, cur_end in (
@@ -265,23 +272,22 @@ def main():
         lines.append("range=%s current=%s..%s previous=%s..%s mode=%s partial=%s" % (
             preset, cur_start, cur_end, b_start, b_end, b_mode, str(b_partial).lower()))
     lines.append("")
-    lines.append("当前周期 %s 至 %s，线索 %d 条" % (start, end, counts[0]))
-    lines.append("%-8s %6s %10s %12s %10s %10s %8s" % (
-        "层级", "数量", "层间转化", "平均停留", "上期数量", "上期转化", "差值"))
+    lines.append("当前周期 %s 至 %s，线索 %d 条；对比区间 %s 至 %s（上一自然季度全量，mode=%s），线索 %d 条" % (
+        start, end, counts[0], prev_start, prev_end, mode, prev_counts[0]))
+    lines.append("三项指标 × 两期（本期 / 对比期 / 差值）")
     for index, name in enumerate(STAGE_NAMES):
-        lines.append("%-8s %6d %10s %12s %10d %10s %8s" % (
+        lines.append("%-8s 数量 %d / %d / %+d | 转化 %s / %s / %s | 停留 %s / %s / %s" % (
             name,
             counts[index],
-            fmt(conversions[index], "%"),
-            fmt(dwells[index], " 天"),
             prev_counts[index],
+            counts[index] - prev_counts[index],
+            fmt(conversions[index], "%"),
             fmt(prev_conversions[index], "%"),
-            "%+d" % (counts[index] - prev_counts[index]),
+            fmt_signed(conversions[index] - prev_conversions[index], "pp"),
+            fmt(dwells[index], " 天"),
+            fmt(prev_dwells[index], " 天"),
+            fmt_signed(dwells[index] - prev_dwells[index], " 天"),
         ))
-    lines.append("")
-    lines.append("对比区间 %s 至 %s（上一自然季度全量，mode=%s），线索 %d 条，六层 %s" % (
-        prev_start, prev_end, mode, prev_counts[0], "/".join(str(value) for value in prev_counts)))
-    lines.append("差值（数量）%s" % " / ".join("%+d" % (counts[index] - prev_counts[index]) for index in range(6)))
     lines.append("")
 
     checks = []
@@ -298,6 +304,14 @@ def main():
     checks.append(("对比期六层 %s" % "/".join(str(value) for value in EXPECTED_PREVIOUS_COUNTS),
                    prev_counts == EXPECTED_PREVIOUS_COUNTS))
     checks.append(("对比期数量逐层不增", all(prev_counts[index] <= prev_counts[index - 1] for index in range(1, 6))))
+    checks.append(("对比期转化率 100.0/80.6/81.5/52.3/60.9/35.7",
+                   [fmt(value, "%") for value in prev_conversions] ==
+                   ["100.0%", "80.6%", "81.5%", "52.3%", "60.9%", "35.7%"]))
+    checks.append(("对比期平均停留 47.2/33.6/26.8/21.8/19.7/14.2 天",
+                   [fmt(value, " 天") for value in prev_dwells] ==
+                   ["47.2 天", "33.6 天", "26.8 天", "21.8 天", "19.7 天", "14.2 天"]))
+    checks.append(("三项指标两期齐全", all(value is not None for value in
+                   prev_counts + prev_conversions + prev_dwells)))
 
     lines.append("自检（与 docs/checks/ac-checklist.md 记录逐项比对）")
     ok = True

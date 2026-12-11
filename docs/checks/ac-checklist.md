@@ -15,16 +15,16 @@
 
 ## AC2 对比上一周期：两期数值与差值与百分比
 
-- 实现：`previousPeriod(range, preset)` 三分支返回 `{ previous, mode, periodEnd, partial }`；本月对上一自然月、本季度对上一自然季度、自定义对等长前移窗口。`buildFunnel` 接收 `compare` 与 `previousCohort`，逐层输出 `previousCount`、`countDelta`、`countDeltaPct`、`previousConversion`、`conversionDeltaPp`、`dwellDeltaDays`；`previousPeriodNote` 生成固定说明，`FunnelBoard` 在开关开启时渲染该行
+- 实现：`previousPeriod(range, preset)` 三分支返回 `{ previous, mode, periodEnd, partial }`；本月对上一自然月、本季度对上一自然季度、自定义对等长前移窗口。`buildFunnel` 接收 `compare` 与 `previousCohort`，逐层输出 `previousCount`、`previousConversion`、`previousDwell`、`countDelta`、`countDeltaPct`、`conversionDeltaPp`、`dwellDeltaDays`；`previousPeriodNote` 生成固定说明，`FunnelBoard` 在开关开启时渲染「数量 / 转化率 / 平均停留」三行两期对比表
 - 单测：
   - 自然周期三支：本月=2026-11-01..11-30、本季度=2026-07-01..09-30、自定义 2026-11-01..11-30=2026-10-02..10-31
   - 对比说明含「季度至今」「上一自然季度全量」「差值含时间进度差异」
   - 按上期基数计算绝对差、百分比与转化率百分点差
   - 关闭对比时不返回上期数值
   - 上期为零时百分比差为 null，绝对差仍可计算
-  - 开启后每层显示两期数值、差值与百分比
-- 截图：`docs/screens/02-compare.png`（首层 本期 48 ｜ 上期 67 ｜ 差值 -19（-28.4%）；第二层 -15（-27.8%）、转化率 80.6% → 81.3%（+0.7 pp）；顶部含季度至今说明）
-- 核对：`compare-note`、`layer-0-compare`、`layer-0-delta`（负值带 `delta-down` 样式）
+  - 开启后每层显示数量、转化率、停留三组两期数值与差值
+- 截图：`docs/screens/02-compare.png`（表头 本期(季度至今) / 对比期(上一自然季度 07-01~09-30)；首层 数量 48 / 67 / -19（-28.4%）、转化率 100.0% / 100.0% / +0.0pp、平均停留 8.6 天 / 47.2 天 / -38.6 天；第二层 数量 39 / 54 / -15（-27.8%）、转化率 81.3% / 80.6% / +0.7pp）
+- 核对：`compare-head`、`layer-0-count-current`、`layer-0-count-prev`、`layer-0-delta`（负值带 `delta-down` 样式）、`layer-1-conv-current`、`layer-1-conv-prev`、`layer-1-dwell-current`、`layer-1-dwell-prev`
 
 ## AC3 点击层下钻抽屉与线索详情
 
@@ -60,7 +60,7 @@
 | 本月 / 本季度 / 自定义 | `resolveRange`、`monthRange`、`quarterRange`、`previousPeriod` | 05 / 06 截图；单测覆盖区间与三分支对比口径 |
 | 流失原因分布条形图 | `computeLossReasons` + `LossReasons.tsx` | 01 截图右侧卡片；单测「五种流失原因固定返回，占比合计为 100%」 |
 | 悬浮显示计算口径 | 层名按钮的 `onMouseEnter` / `onFocus` 与 `calc-tip` | 单测「悬浮层名显示该层计算口径」 |
-| 六层数字可脱离前端复现 | `scripts/recompute_numbers.py`（与 TS 同源同口径的纯标准库复刻） | `docs/checks/numbers.txt`：48/39/35/20/13/7 与对比期 67/54/44/23/14/5，三分支区间与 9 项断言均 OK |
+| 六层数字可脱离前端复现 | `scripts/recompute_numbers.py`（与 TS 同源同口径的纯标准库复刻） | `docs/checks/numbers.txt`：48/39/35/20/13/7 与对比期 67/54/44/23/14/5，三项指标两期数值，三分支区间与 12 项断言均 OK |
 
 ## 复跑方式
 

@@ -59,6 +59,17 @@ export default function App() {
     () => previousPeriodNote(range, comparison),
     [range, comparison],
   );
+  const compareLabels = useMemo(() => {
+    const previous = comparison.previous;
+    const short = `${previous.start.slice(5)}~${previous.end.slice(5)}`;
+    if (preset === "month") {
+      return { current: "本期(本月至今)", previous: `对比期(上一自然月 ${short})` };
+    }
+    if (preset === "quarter") {
+      return { current: "本期(季度至今)", previous: `对比期(上一自然季度 ${short})` };
+    }
+    return { current: "本期(自定义区间)", previous: `对比期(等长前移窗口 ${short})` };
+  }, [preset, comparison]);
 
   const roleLeads = useMemo(() => scopeByRole(LEADS, role), [role]);
   const cohortAll = useMemo(
@@ -167,6 +178,7 @@ export default function App() {
             groupLabel={groupLabel}
             range={range}
             compareNote={compareNote}
+            compareLabels={compareLabels}
             onOpenStage={(stage) => setDrawerStage(stage)}
           />
           <LossReasons rows={lossRows} dimensionLabel={DIMENSION_LABELS[dimension]} />

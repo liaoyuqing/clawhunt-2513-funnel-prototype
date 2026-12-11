@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import App from "../App";
 import { LEADS } from "../data/leads";
 import { inRange, monthRange, previousPeriod, quarterRange } from "../lib/date";
+import { buildFunnel } from "../lib/funnel";
 
 const REF = "2026-12-10";
 
@@ -46,7 +47,7 @@ describe("漏斗主画板", () => {
 });
 
 describe("对比上一周期", () => {
-  it("开启后每层显示两期数值、差值与百分比", async () => {
+  it("开启后每层显示数量、转化率、停留三组两期数值与差值", async () => {
     const user = userEvent.setup();
     render(<App />);
     const quarter = quarterRange(REF);
@@ -54,6 +55,11 @@ describe("对比上一周期", () => {
     const previous = LEADS.filter(
       (lead) => inRange(lead.createdAt, previousPeriod(quarter, "quarter").previous),
     );
+    const expected = buildFunnel(current, {
+      reference: REF,
+      compare: true,
+      previousCohort: previous,
+    });
     expect(screen.queryByTestId("layer-0-compare")).toBeNull();
 
     await user.click(screen.getByTestId("compare-switch"));
@@ -61,13 +67,35 @@ describe("对比上一周期", () => {
     for (const index of [0, 1, 2, 3, 4, 5]) {
       expect(screen.getByTestId(`layer-${index}-compare`)).toBeInTheDocument();
     }
-    const line = screen.getByTestId("layer-0-compare").textContent ?? "";
-    expect(line).toContain(`本期 ${current.length}`);
-    expect(line).toContain(`上期 ${previous.length}`);
+    expect(screen.getByTestId("compare-current-label").textContent).toBe("本期(季度至今)");
+    expect(screen.getByTestId("compare-previous-label").textContent).toBe(
+      "对比期(上一自然季度 07-01~09-30)",
+    );
+    const first = expected.stages[0];
+    expect(screen.getByTestId("layer-0-count-current").textContent).toBe(String(first.count));
+    expect(screen.getByTestId("layer-0-count-prev").textContent).toBe(String(first.previousCount));
     const delta = current.length - previous.length;
     const percent = ((delta / previous.length) * 100).toFixed(1);
-    expect(line).toContain(`${delta > 0 ? "+" : ""}${delta}（${percent}%`);
+    expect(screen.getByTestId("layer-0-delta").textContent).toContain(
+      `${delta > 0 ? "+" : ""}${delta}（${percent}%`,
+    );
     expect(screen.getByTestId("layer-0-delta")).toHaveClass("delta-down");
+
+    const second = expected.stages[1];
+    expect(screen.getByTestId("layer-1-conv-current").textContent).toBe(
+      `${second.conversion?.toFixed(1)}%`,
+    );
+    expect(screen.getByTestId("layer-1-conv-prev").textContent).toBe(
+      `${second.previousConversion?.toFixed(1)}%`,
+    );
+    expect(screen.getByTestId("layer-1-conv-delta").textContent).toMatch(/-?\d+(\.\d+)? pp/);
+    expect(screen.getByTestId("layer-1-dwell-current").textContent).toBe(
+      `${second.dwellDays?.toFixed(1)} 天`,
+    );
+    expect(screen.getByTestId("layer-1-dwell-prev").textContent).toBe(
+      `${second.previousDwell?.toFixed(1)} 天`,
+    );
+    expect(screen.getByTestId("layer-1-dwell-delta").textContent).toMatch(/-?\d+(\.\d+)? 天/);
     expect(screen.getByTestId("compare-note").textContent).toBe(
       "当前区间为季度至今（2026-10-01 至 2026-12-10），对比区间为上一自然季度全量（2026-07-01 至 2026-09-30），差值含时间进度差异",
     );
